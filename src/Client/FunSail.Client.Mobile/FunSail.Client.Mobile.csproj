@@ -43,7 +43,14 @@
         <AndroidPackageFormat>aab</AndroidPackageFormat>
         <RuntimeIdentifiers>android-arm64;android-arm</RuntimeIdentifiers>
         <RunAOTCompilation>false</RunAOTCompilation>
+        <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     </PropertyGroup>
+
+    <ItemGroup Condition="'$(Configuration)' == 'Release'">
+        <TrimmerRootAssembly Include="FunSail.Client.Shared" RootMode="All" />
+        <TrimmerRootAssembly Include="FunSail.Shared.Contracts" RootMode="All" />
+        <TrimmerRootAssembly Include="MudBlazor" RootMode="All" />
+    </ItemGroup>
 
     <ItemGroup>
         <!-- App Icon -->
