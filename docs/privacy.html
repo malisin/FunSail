@@ -151,9 +151,10 @@
             </div>
 
             <h2>1. Toplanan Veriler</h2>
-            <p>FunSail, kullanıcılarından hesap oluşturma, e-posta, telefon numarası, konum veya kimlik bilgisi talep etmez ve sunucularına <strong>hiçbir kişisel veri göndermez</strong>.</p>
+            <p>FunSail sunucularına <strong>hiçbir kişisel veri göndermez</strong>. İsteğe bağlı oluşturduğunuz Kaptan Hesabı dahil tüm verileriniz yalnızca kendi cihazınızda saklanır.</p>
             <ul>
-                <li><strong>Yerel Oyun İlerlemesi:</strong> Seçtiğiniz kaptan takma adı, yaş grubu, hayalinizdeki tekne tercihi, kazandığınız Düğüm XP puanları, tamamlanan adalar, rozetler, dil ayarı ve tekne mutfağı alışveriş listesi yalnızca cihazınızın yerel depolama alanında (<em>Preferences / UserDefaults</em>) saklanır.</li>
+                <li><strong>Yerel Kaptan Hesabı & Oyun İlerlemesi:</strong> İsteğe bağlı olarak oluşturduğunuz e-posta, tuzlanmış SHA-256 şifre özeti, kaptan takma adı, yaş grubu, hayalinizdeki tekne tercihi, kazandığınız Düğüm XP puanları, tamamlanan adalar, sınav sertifikası, rozetler, dil ayarı ve tekne mutfağı alışveriş listesi yalnızca cihazınızın yerel uygulama depolama alanında saklanır ve hiçbir harici sunucuya iletilmez.</li>
+                <li><strong>Kaptan Yedek Kodu (FS1):</strong> İlerlemenizi başka bir cihaza aktarmak isterseniz yalnızca sizin isteğinizle cihazınızda oluşturulan şifreli metin yedek kodunu kopyalayıp yeni cihazınıza yapıştırabilirsiniz.</li>
                 <li><strong>Reklam ve Takip Yok:</strong> Uygulama içinde üçüncü taraf reklam ağları, davranışsal izleme veya analitik takip SDK'ları bulunmamaktadır.</li>
             </ul>
 
@@ -161,10 +162,10 @@
             <p>FunSail'in eğitim, mini oyun, simülatör, Salty AI koç ve mutfak özellikleri %100 çevrimdışı çalışır. Yalnızca <strong>Keşfet → Limanlar</strong> bölümünde isteğe bağlı olarak <em>Harita Görünümü</em>'nü açarsanız harita karoları <strong>OpenStreetMap</strong> sunucularından yüklenir. Marina iletişim bağlantıları (telefon, e-posta, web sitesi veya Google Haritalar) yalnızca siz tıkladığınızda cihazınızın ilgili uygulamasını açar.</p>
 
             <h2>3. Çocukların Gizliliği</h2>
-            <p>FunSail çocuklar, gençler ve yetişkinler için güvenli bir eğitim oyunu olarak tasarlanmıştır. 13 yaş altındaki çocuklardan veya herhangi bir kullanıcıdan bilerek hiçbir kişisel veri toplanmaz (COPPA, GDPR ve KVKK ile tam uyumludur).</p>
+            <p>FunSail çocuklar, gençler ve yetişkinler için güvenli bir eğitim oyunu olarak tasarlanmıştır. 13 yaş altındaki çocuklardan veya herhangi bir kullanıcıdan bilerek hiçbir kişisel veri toplanmaz veya dış sunuculara gönderilmez (COPPA, GDPR ve KVKK ile tam uyumludur).</p>
 
-            <h2>4. Verilerinizi Silme ve Kontrol</h2>
-            <p>Cihazınızda saklanan tüm oyun ilerlemesini istediğiniz zaman uygulama içindeki <strong>Profil → İlerlemeyi Sıfırla</strong> düğmesine dokunarak veya uygulamayı cihazınızdan kaldırarak kalıcı olarak silebilirsiniz.</p>
+            <h2>4. Hesap ve Verilerinizi Silme</h2>
+            <p>Cihazınızda saklanan aktif Kaptan Hesabınızı ve tüm ilerlemenizi istediğiniz zaman uygulama içindeki <strong>Profil → Hesabı Kalıcı Olarak Sil</strong> düğmesine dokunarak anında ve kalıcı olarak silebilirsiniz. Sadece oyun ilerlemesini sıfırlamak için <strong>Profil → İlerlemeyi Sıfırla</strong> seçeneğini kullanabilir veya uygulamayı cihazınızdan kaldırabilirsiniz.</p>
 
             <h2>5. Deniz Güvenliği Bildirimi</h2>
             <p>FunSail yalnızca karada temel denizcilik bilgisi ve görsel refleks kazandırmak amacıyla geliştirilmiş bir eğitim ve simülasyon oyunudur. Gerçek suda seyir öncesi mutlaka onaylı can yeleği kullanın, güncel deniz hava durumunu kontrol edin ve sertifikalı bir eğitmen eşliğinde pratik yapın.</p>
@@ -178,13 +179,14 @@
         <main id="contentEn" class="card hidden">
             <div class="meta">Last Updated: December 18, 2026 • App Bundle ID: com.funsail.app</div>
             <div class="summary-banner">
-                🛡️ Plain-English Summary: FunSail is a 100% free educational sailing game. We do not collect, sell, or track your personal data. All game progress is stored privately on your own device.
+                🛡️ Plain-English Summary: FunSail is a 100% free educational sailing game. We do not collect, sell, or track your personal data. All captain accounts and game progress stay privately on your own device.
             </div>
 
             <h2>1. Information We Collect</h2>
-            <p>FunSail does not require account registration and does <strong>not collect or transmit any personal data</strong> (such as your name, email address, phone number, or GPS location) to external servers.</p>
+            <p>FunSail does <strong>not collect or transmit any personal data</strong> to external servers. Optional local Captain Accounts and all game progress are stored exclusively on your own device.</p>
             <ul>
-                <li><strong>On-Device Game Progress:</strong> Your optional captain nickname, age group selection, earned Knots XP, completed lessons/simulators, unlocked boat skins, language preference, and galley checklist are stored strictly locally on your device using native platform preferences (<em>UserDefaults / SharedPreferences</em>).</li>
+                <li><strong>On-Device Captain Account & Game Progress:</strong> If you create an optional Captain Account, your email label, salted SHA-256 password hash, captain nickname, age group selection, earned Knots XP, completed lessons/simulators, exam certificate, unlocked boat skins, language preference, and galley checklist are stored strictly locally in your device's private app storage and never sent over the internet.</li>
+                <li><strong>Portable Backup Codes (FS1):</strong> You may optionally export a backup code on your device to transfer progress to another device yourself, without any cloud server.</li>
                 <li><strong>No Ads or Tracking:</strong> FunSail contains no third-party advertising networks, cross-app tracking, or invasive analytics SDKs.</li>
             </ul>
 
@@ -192,10 +194,10 @@
             <p>FunSail's lessons, mini-games, 2D simulator, Salty AI coach, and galley checklists work 100% offline. Only if you choose to open the optional <em>Map View</em> inside the <strong>Explore → Marinas</strong> tab, map tiles are fetched from <strong>OpenStreetMap</strong>. External marina links (phone, email, website, or maps) open only when explicitly tapped by you.</p>
 
             <h2>3. Children's Privacy</h2>
-            <p>FunSail is designed to be safe and fun for children, teenagers, and adults alike. We do not knowingly collect personal information from anyone, including children under 13 (compliant with COPPA, GDPR, and KVKK).</p>
+            <p>FunSail is designed to be safe and fun for children, teenagers, and adults alike. We do not knowingly collect or transmit personal information from anyone, including children under 13 (compliant with COPPA, GDPR, and KVKK).</p>
 
-            <h2>4. Data Control & Deletion</h2>
-            <p>Because all data stays locally on your device, you have full control at any time. You can erase all saved progress instantly inside the app via <strong>Profile → Reset Progress</strong>, or by uninstalling the app.</p>
+            <h2>4. Account & Data Deletion</h2>
+            <p>Because all data stays locally on your device, you have full control at any time. You can permanently delete your active Captain Account and all associated data immediately inside the app via <strong>Profile → Delete Account Permanently</strong>, reset only game progress via <strong>Profile → Reset Progress</strong>, or uninstall the app.</p>
 
             <h2>5. Maritime Safety Disclaimer</h2>
             <p>FunSail is an educational game and simulator intended solely for onshore practice and learning. It is not a substitute for certified on-water sailing instruction. Always wear a certified lifejacket (PFD), check marine forecasts, and train with a qualified instructor on real water.</p>

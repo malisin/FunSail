@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using FunSail.Shared.Contracts.Dtos;
 
@@ -21,10 +24,29 @@ namespace FunSail.Client.Shared.Services
         public string AccentColor { get; set; } = "#0ea5e9";
     }
 
+    public class SavedAccountSummary
+    {
+        public string Email { get; set; } = "";
+        public string DisplayName { get; set; } = "";
+        public int Level { get; set; } = 1;
+        public int CompletedIslands { get; set; }
+        public bool IsGuest { get; set; }
+        public string BoatEmoji { get; set; } = "⛵";
+    }
+
     public class UserStateStore
     {
-        private const string StorageKey = "funsail_user_state_v2";
+        private const string AccountsRegistryKey = "funsail_accounts_registry_v3";
+        private const string ActiveSessionKey = "funsail_active_session_v3";
+        private const string LegacyStorageKey = "funsail_user_state_v2";
+        private const string GuestEmail = "guest@funsail.local";
+
         private readonly ILocalStorageService _storage;
+        private Dictionary<string, AccountRecord> _accounts = new(StringComparer.OrdinalIgnoreCase);
+
+        public bool IsLoggedIn { get; private set; } = false;
+        public string CurrentAccountEmail { get; private set; } = string.Empty;
+        public bool IsGuest => CurrentAccountEmail.Equals(GuestEmail, StringComparison.OrdinalIgnoreCase);
 
         public UserStatsDto Stats { get; private set; } = CreateDefaultStats();
 
@@ -132,9 +154,198 @@ namespace FunSail.Client.Shared.Services
         public UserStateStore(ILocalStorageService? storage = null)
         {
             _storage = storage ?? new InMemoryLocalStorageService();
-            LoadState();
+            LoadAccountsRegistry();
+            RestoreActiveSession();
             ValidateStreakOnLaunch();
         }
+
+        // ==================== ACCOUNT & MEMBERSHIP API ====================
+
+        public List<SavedAccountSummary> GetSavedAccountSummaries()
+        {
+            return _accounts.Values
+                .OrderByDescending(a => a.LastLoginUtc)
+                .Select(a =>
+                {
+                    var name = $"{a.State.Stats?.FirstName} {a.State.Stats?.LastName}".Trim();
+                    if (string.IsNullOrWhiteSpace(name)) name = a.Email;
+                    var skin = AvailableSkins.FirstOrDefault(s => s.Id == a.State.EquippedBoatSkin) ?? AvailableSkins[0];
+                    return new SavedAccountSummary
+                    {
+                        Email = a.Email,
+                        DisplayName = name,
+                        Level = a.State.Stats?.CurrentLevel ?? 1,
+                        CompletedIslands = a.State.CompletedLessons?.Count ?? 0,
+                        IsGuest = a.IsGuest,
+                        BoatEmoji = skin.Emoji
+                    };
+                })
+                .ToList();
+        }
+
+        public (bool Success, string ErrorCode) RegisterAccount(string email, string password, string captainName)
+        {
+            var normEmail = NormalizeEmail(email);
+            if (string.IsNullOrWhiteSpace(normEmail) || !normEmail.Contains('@') || normEmail == GuestEmail)
+                return (false, "invalid_email");
+
+            if (string.IsNullOrWhiteSpace(password) || password.Length < 4)
+                return (false, "weak_password");
+
+            if (_accounts.ContainsKey(normEmail))
+                return (false, "email_exists");
+
+            var stats = CreateDefaultStats();
+            stats.Email = normEmail;
+            if (!string.IsNullOrWhiteSpace(captainName))
+            {
+                var parts = captainName.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+                stats.FirstName = parts[0];
+                stats.LastName = parts.Length > 1 ? parts[1] : "";
+            }
+
+            var record = new AccountRecord
+            {
+                Email = normEmail,
+                PasswordHash = HashPassword(normEmail, password),
+                IsGuest = false,
+                CreatedAtUtc = DateTime.UtcNow,
+                LastLoginUtc = DateTime.UtcNow,
+                State = new PersistedUserState
+                {
+                    Stats = stats,
+                    PreferredLanguage = PreferredLanguage,
+                    SoundEnabled = SoundEnabled
+                }
+            };
+
+            _accounts[normEmail] = record;
+            ApplyAccountRecord(record);
+            _storage.SetString(ActiveSessionKey, normEmail);
+            SaveAccountsRegistry();
+            NotifyStateChanged();
+            return (true, string.Empty);
+        }
+
+        public (bool Success, string ErrorCode) LoginAccount(string email, string password)
+        {
+            var normEmail = NormalizeEmail(email);
+            if (!_accounts.TryGetValue(normEmail, out var record) || record.IsGuest)
+                return (false, "account_not_found");
+
+            if (!string.Equals(record.PasswordHash, HashPassword(normEmail, password), StringComparison.Ordinal))
+                return (false, "wrong_password");
+
+            record.LastLoginUtc = DateTime.UtcNow;
+            ApplyAccountRecord(record);
+            ValidateStreakOnLaunch();
+            _storage.SetString(ActiveSessionKey, normEmail);
+            SaveAccountsRegistry();
+            NotifyStateChanged();
+            return (true, string.Empty);
+        }
+
+        public void ContinueAsGuest()
+        {
+            if (!_accounts.TryGetValue(GuestEmail, out var guest))
+            {
+                var stats = CreateDefaultStats();
+                stats.Email = GuestEmail;
+                guest = new AccountRecord
+                {
+                    Email = GuestEmail,
+                    PasswordHash = string.Empty,
+                    IsGuest = true,
+                    CreatedAtUtc = DateTime.UtcNow,
+                    LastLoginUtc = DateTime.UtcNow,
+                    State = new PersistedUserState
+                    {
+                        Stats = stats,
+                        PreferredLanguage = PreferredLanguage,
+                        SoundEnabled = SoundEnabled
+                    }
+                };
+                _accounts[GuestEmail] = guest;
+            }
+            else
+            {
+                guest.LastLoginUtc = DateTime.UtcNow;
+            }
+
+            ApplyAccountRecord(guest);
+            ValidateStreakOnLaunch();
+            _storage.SetString(ActiveSessionKey, GuestEmail);
+            SaveAccountsRegistry();
+            NotifyStateChanged();
+        }
+
+        public void LogoutAccount()
+        {
+            if (IsLoggedIn)
+            {
+                SaveState();
+            }
+            IsLoggedIn = false;
+            CurrentAccountEmail = string.Empty;
+            _storage.Remove(ActiveSessionKey);
+            NotifyStateChanged();
+        }
+
+        public void DeleteCurrentAccount()
+        {
+            if (!string.IsNullOrEmpty(CurrentAccountEmail))
+            {
+                _accounts.Remove(CurrentAccountEmail);
+            }
+            IsLoggedIn = false;
+            CurrentAccountEmail = string.Empty;
+            _storage.Remove(ActiveSessionKey);
+            ResetInMemoryFieldsOnly();
+            SaveAccountsRegistry();
+            NotifyStateChanged();
+        }
+
+        public string ExportBackupCode()
+        {
+            var snapshot = BuildCurrentSnapshot();
+            var json = JsonSerializer.Serialize(snapshot);
+            var b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
+            return $"FS1-{b64}";
+        }
+
+        public bool ImportBackupCode(string rawCode)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(rawCode)) return false;
+                var trimmed = rawCode.Trim();
+                if (trimmed.StartsWith("FS1-", StringComparison.OrdinalIgnoreCase))
+                {
+                    trimmed = trimmed.Substring(4);
+                }
+
+                var json = Encoding.UTF8.GetString(Convert.FromBase64String(trimmed));
+                var snapshot = JsonSerializer.Deserialize<PersistedUserState>(json);
+                if (snapshot?.Stats == null) return false;
+
+                if (!IsLoggedIn)
+                {
+                    ContinueAsGuest();
+                }
+
+                ApplySnapshot(snapshot);
+                Stats.Email = CurrentAccountEmail;
+                SaveState();
+                NotifyStateChanged();
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        // ==================== GAMIFICATION & STATE ====================
 
         public BoatSkinInfo GetEquippedSkin()
         {
@@ -247,6 +458,10 @@ namespace FunSail.Client.Shared.Services
 
         public void CompleteOnboarding(string ageTier, string targetBoat, string? captainName = null)
         {
+            if (!IsLoggedIn)
+            {
+                ContinueAsGuest();
+            }
             Stats.OnboardingCompleted = true;
             Stats.ExperienceLevel = ageTier;
             Stats.TargetBoatType = targetBoat;
@@ -325,17 +540,13 @@ namespace FunSail.Client.Shared.Services
             NotifyStateChanged();
         }
 
-        public void IncrementStreak()
-        {
-            RecordDailyActivity();
-        }
+        public void IncrementStreak() => RecordDailyActivity();
 
         private void RecordDailyActivity()
         {
             var today = DateTime.Today;
             if (Stats.LastCompletionDate.HasValue && Stats.LastCompletionDate.Value.Date == today)
             {
-                // Already recorded today's streak
                 if (Stats.CurrentStreak == 0) Stats.CurrentStreak = 1;
             }
             else if (Stats.LastCompletionDate.HasValue && Stats.LastCompletionDate.Value.Date == today.AddDays(-1))
@@ -363,15 +574,11 @@ namespace FunSail.Client.Shared.Services
 
         private void ValidateStreakOnLaunch()
         {
-            if (!Stats.LastCompletionDate.HasValue) return;
+            if (!IsLoggedIn || !Stats.LastCompletionDate.HasValue) return;
             var daysSince = (DateTime.Today - Stats.LastCompletionDate.Value.Date).Days;
             if (daysSince > 1)
             {
-                if (daysSince == 2 && StreakFreezes > 0)
-                {
-                    // Keep streak protected until next activity consumes freeze
-                    return;
-                }
+                if (daysSince == 2 && StreakFreezes > 0) return;
                 Stats.CurrentStreak = 0;
                 SaveState();
             }
@@ -409,6 +616,24 @@ namespace FunSail.Client.Shared.Services
 
         public void ResetAllProgress()
         {
+            var keepEmail = CurrentAccountEmail;
+            var keepFirst = Stats.FirstName;
+            var keepLast = Stats.LastName;
+
+            ResetInMemoryFieldsOnly();
+            if (!string.IsNullOrEmpty(keepEmail))
+            {
+                Stats.Email = keepEmail;
+                Stats.FirstName = keepFirst;
+                Stats.LastName = keepLast;
+            }
+
+            SaveState();
+            NotifyStateChanged();
+        }
+
+        private void ResetInMemoryFieldsOnly()
+        {
             var lang = PreferredLanguage;
             var sound = SoundEnabled;
 
@@ -427,11 +652,9 @@ namespace FunSail.Client.Shared.Services
             CaptainExamPassedDate = null;
             PreferredLanguage = lang;
             SoundEnabled = sound;
-
-            _storage.Remove(StorageKey);
-            SaveState();
-            NotifyStateChanged();
         }
+
+        // ==================== STORAGE INTERNALS ====================
 
         private static UserStatsDto CreateDefaultStats() => new()
         {
@@ -456,71 +679,154 @@ namespace FunSail.Client.Shared.Services
             return (int)(Math.Round(raw / 10.0) * 10.0);
         }
 
+        private static string NormalizeEmail(string email) => (email ?? string.Empty).Trim().ToLowerInvariant();
+
+        private static string HashPassword(string normEmail, string password)
+        {
+            var raw = Encoding.UTF8.GetBytes($"FunSailSalt::{normEmail}::{password}");
+            var hash = SHA256.HashData(raw);
+            return Convert.ToHexString(hash);
+        }
+
+        private PersistedUserState BuildCurrentSnapshot() => new()
+        {
+            Stats = Stats,
+            CompletedLessons = new List<int>(CompletedLessons),
+            CompletedSimulators = new List<int>(CompletedSimulators),
+            UnlockedSkins = new List<string>(UnlockedSkins),
+            CheckedGalleyItems = new List<string>(CheckedGalleyItems),
+            MiniGameHighScores = new Dictionary<string, int>(MiniGameHighScores),
+            EquippedBoatSkin = EquippedBoatSkin,
+            StreakFreezes = StreakFreezes,
+            SaltyChatCount = SaltyChatCount,
+            SoundEnabled = SoundEnabled,
+            PreferredLanguage = PreferredLanguage,
+            DailyChallengeCompletedDate = DailyChallengeCompletedDate,
+            CaptainExamPassed = CaptainExamPassed,
+            CaptainExamBestScore = CaptainExamBestScore,
+            CaptainExamPassedDate = CaptainExamPassedDate
+        };
+
+        private void ApplyAccountRecord(AccountRecord record)
+        {
+            CurrentAccountEmail = record.Email;
+            IsLoggedIn = true;
+            ApplySnapshot(record.State);
+            Stats.Email = record.Email;
+        }
+
+        private void ApplySnapshot(PersistedUserState? snapshot)
+        {
+            if (snapshot == null) return;
+            Stats = snapshot.Stats ?? CreateDefaultStats();
+            CompletedLessons = new HashSet<int>(snapshot.CompletedLessons ?? new List<int>());
+            CompletedSimulators = new HashSet<int>(snapshot.CompletedSimulators ?? new List<int>());
+            UnlockedSkins = new HashSet<string>(snapshot.UnlockedSkins ?? new List<string> { "classic" });
+            UnlockedSkins.Add("classic");
+            CheckedGalleyItems = new HashSet<string>(snapshot.CheckedGalleyItems ?? new List<string>());
+            MiniGameHighScores = snapshot.MiniGameHighScores ?? new Dictionary<string, int>();
+            EquippedBoatSkin = string.IsNullOrWhiteSpace(snapshot.EquippedBoatSkin) ? "classic" : snapshot.EquippedBoatSkin;
+            StreakFreezes = snapshot.StreakFreezes;
+            SaltyChatCount = snapshot.SaltyChatCount;
+            SoundEnabled = snapshot.SoundEnabled;
+            PreferredLanguage = snapshot.PreferredLanguage == "en" ? "en" : "tr";
+            DailyChallengeCompletedDate = snapshot.DailyChallengeCompletedDate;
+            CaptainExamPassed = snapshot.CaptainExamPassed;
+            CaptainExamBestScore = snapshot.CaptainExamBestScore;
+            CaptainExamPassedDate = snapshot.CaptainExamPassedDate;
+        }
+
         private void SaveState()
         {
-            try
+            if (!IsLoggedIn || string.IsNullOrEmpty(CurrentAccountEmail)) return;
+            if (_accounts.TryGetValue(CurrentAccountEmail, out var record))
             {
-                var snapshot = new PersistedUserState
-                {
-                    Stats = Stats,
-                    CompletedLessons = new List<int>(CompletedLessons),
-                    CompletedSimulators = new List<int>(CompletedSimulators),
-                    UnlockedSkins = new List<string>(UnlockedSkins),
-                    CheckedGalleyItems = new List<string>(CheckedGalleyItems),
-                    MiniGameHighScores = MiniGameHighScores,
-                    EquippedBoatSkin = EquippedBoatSkin,
-                    StreakFreezes = StreakFreezes,
-                    SaltyChatCount = SaltyChatCount,
-                    SoundEnabled = SoundEnabled,
-                    PreferredLanguage = PreferredLanguage,
-                    DailyChallengeCompletedDate = DailyChallengeCompletedDate,
-                    CaptainExamPassed = CaptainExamPassed,
-                    CaptainExamBestScore = CaptainExamBestScore,
-                    CaptainExamPassedDate = CaptainExamPassedDate
-                };
-                var json = JsonSerializer.Serialize(snapshot);
-                _storage.SetString(StorageKey, json);
-            }
-            catch
-            {
-                // Ignore persistence errors gracefully
+                record.State = BuildCurrentSnapshot();
+                record.LastLoginUtc = DateTime.UtcNow;
+                SaveAccountsRegistry();
             }
         }
 
-        private void LoadState()
+        private void SaveAccountsRegistry()
         {
             try
             {
-                var json = _storage.GetString(StorageKey);
-                if (string.IsNullOrWhiteSpace(json)) return;
-
-                var snapshot = JsonSerializer.Deserialize<PersistedUserState>(json);
-                if (snapshot == null) return;
-
-                if (snapshot.Stats != null) Stats = snapshot.Stats;
-                CompletedLessons = new HashSet<int>(snapshot.CompletedLessons ?? new List<int>());
-                CompletedSimulators = new HashSet<int>(snapshot.CompletedSimulators ?? new List<int>());
-                UnlockedSkins = new HashSet<string>(snapshot.UnlockedSkins ?? new List<string> { "classic" });
-                UnlockedSkins.Add("classic");
-                CheckedGalleyItems = new HashSet<string>(snapshot.CheckedGalleyItems ?? new List<string>());
-                MiniGameHighScores = snapshot.MiniGameHighScores ?? new Dictionary<string, int>();
-                EquippedBoatSkin = string.IsNullOrWhiteSpace(snapshot.EquippedBoatSkin) ? "classic" : snapshot.EquippedBoatSkin;
-                StreakFreezes = snapshot.StreakFreezes;
-                SaltyChatCount = snapshot.SaltyChatCount;
-                SoundEnabled = snapshot.SoundEnabled;
-                PreferredLanguage = snapshot.PreferredLanguage == "en" ? "en" : "tr";
-                DailyChallengeCompletedDate = snapshot.DailyChallengeCompletedDate;
-                CaptainExamPassed = snapshot.CaptainExamPassed;
-                CaptainExamBestScore = snapshot.CaptainExamBestScore;
-                CaptainExamPassedDate = snapshot.CaptainExamPassedDate;
+                var list = _accounts.Values.ToList();
+                var json = JsonSerializer.Serialize(list);
+                _storage.SetString(AccountsRegistryKey, json);
             }
             catch
             {
-                // Keep clean defaults if saved state is corrupted
+                // Ignore storage write errors gracefully
+            }
+        }
+
+        private void LoadAccountsRegistry()
+        {
+            try
+            {
+                var json = _storage.GetString(AccountsRegistryKey);
+                if (!string.IsNullOrWhiteSpace(json))
+                {
+                    var list = JsonSerializer.Deserialize<List<AccountRecord>>(json);
+                    if (list != null)
+                    {
+                        _accounts = new Dictionary<string, AccountRecord>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var acc in list)
+                        {
+                            if (!string.IsNullOrWhiteSpace(acc.Email))
+                                _accounts[acc.Email] = acc;
+                        }
+                    }
+                    return;
+                }
+
+                // Migrate legacy single-user state if present
+                var legacy = _storage.GetString(LegacyStorageKey);
+                if (!string.IsNullOrWhiteSpace(legacy))
+                {
+                    var snap = JsonSerializer.Deserialize<PersistedUserState>(legacy);
+                    if (snap != null)
+                    {
+                        _accounts[GuestEmail] = new AccountRecord
+                        {
+                            Email = GuestEmail,
+                            IsGuest = true,
+                            CreatedAtUtc = DateTime.UtcNow,
+                            LastLoginUtc = DateTime.UtcNow,
+                            State = snap
+                        };
+                        _storage.SetString(ActiveSessionKey, GuestEmail);
+                        SaveAccountsRegistry();
+                    }
+                }
+            }
+            catch
+            {
+                _accounts = new(StringComparer.OrdinalIgnoreCase);
+            }
+        }
+
+        private void RestoreActiveSession()
+        {
+            var activeEmail = _storage.GetString(ActiveSessionKey);
+            if (!string.IsNullOrWhiteSpace(activeEmail) && _accounts.TryGetValue(activeEmail, out var record))
+            {
+                ApplyAccountRecord(record);
             }
         }
 
         private void NotifyStateChanged() => OnChange?.Invoke();
+
+        private class AccountRecord
+        {
+            public string Email { get; set; } = string.Empty;
+            public string PasswordHash { get; set; } = string.Empty;
+            public bool IsGuest { get; set; }
+            public DateTime CreatedAtUtc { get; set; }
+            public DateTime LastLoginUtc { get; set; }
+            public PersistedUserState State { get; set; } = new();
+        }
 
         private class PersistedUserState
         {

@@ -412,6 +412,12 @@
         StateStore.OnChange += OnStateChanged;
         Loc.OnChange += OnLanguageChanged;
 
+        if (!StateStore.IsLoggedIn)
+        {
+            Navigation.NavigateTo("/account");
+            return;
+        }
+
         if (!StateStore.Stats.OnboardingCompleted)
         {
             Navigation.NavigateTo("/onboarding");

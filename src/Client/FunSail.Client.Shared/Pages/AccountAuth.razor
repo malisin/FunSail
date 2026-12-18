@@ -1,0 +1,407 @@
+@page "/account"
+@layout MainLayout
+@implements IDisposable
+@inject UserStateStore StateStore
+@inject SoundFxService SoundFx
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<div class="auth-page-container pa-4">
+    <!-- Top Language Toggle -->
+    <div class="d-flex justify-end w-full mb-3" style="max-width: 400px;">
+        <div class="lang-mini-toggle">
+            <button class="@(Loc.CurrentLanguage == "tr" ? "active" : "")" @onclick='() => Loc.SetLanguage("tr")'>🇹🇷 TR</button>
+            <button class="@(Loc.CurrentLanguage == "en" ? "active" : "")" @onclick='() => Loc.SetLanguage("en")'>🇬🇧 EN</button>
+        </div>
+    </div>
+
+    <div class="auth-card pa-6">
+        <div class="text-center mb-4">
+            <div class="d-flex justify-center mb-2">
+                <SaltyMascot Mood="happy" SizePx="88" />
+            </div>
+            <span class="brand-badge">FUNSAIL KAPTAN HESABI</span>
+            <MudText Typo="Typo.h5" Class="fw-bold text-navy font-outfit mt-2">
+                @(_isRegisterTab
+                    ? (IsTr ? "Ücretsiz Kaptan Hesabı Aç" : "Create Free Captain Account")
+                    : (IsTr ? "Kaptan Girişi" : "Captain Sign In"))
+            </MudText>
+            <MudText Typo="Typo.caption" Class="text-secondary d-block mt-1">
+                @(IsTr ? "Tüm adaların, XP puanların ve sertifikan otomatik kaydedilir — asla sıfırdan başlamazsın!" : "Your islands, Knots XP, and certificate save automatically—never start over!")
+            </MudText>
+        </div>
+
+        <!-- Saved Captains Quick Picker (if accounts exist on this device) -->
+        @if (_savedAccounts.Count > 0 && !_isRegisterTab)
+        {
+            <div class="saved-captains-box pa-3 rounded-xl mb-4">
+                <div class="saved-label mb-2">⚓ @(IsTr ? "Bu Cihazdaki Kayıtlı Kaptanlar:" : "Saved Captains on This Device:")</div>
+                <div class="d-flex flex-column gap-2">
+                    @foreach (var acc in _savedAccounts)
+                    {
+                        <div class="saved-acc-row" @onclick="() => SelectSavedAccount(acc)">
+                            <span style="font-size: 1.35rem;">@acc.BoatEmoji</span>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold text-navy" style="font-size: 0.85rem;">@acc.DisplayName</div>
+                                <div class="text-secondary" style="font-size: 0.72rem;">
+                                    @(acc.IsGuest ? (IsTr ? "Misafir Profil" : "Guest Profile") : acc.Email) • Sv @acc.Level • @acc.CompletedIslands/8 @(IsTr ? "Ada" : "Islands")
+                                </div>
+                            </div>
+                            <span class="select-tag">@(acc.IsGuest ? (IsTr ? "Devam →" : "Go →") : (IsTr ? "Seç" : "Pick"))</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        <!-- Mode Tabs: Sign In / Sign Up -->
+        <div class="auth-tabs mb-4">
+            <button class="auth-tab @(!_isRegisterTab ? "active" : "")" @onclick="() => SwitchTab(false)">
+                🔑 @(IsTr ? "Giriş Yap" : "Sign In")
+            </button>
+            <button class="auth-tab @(_isRegisterTab ? "active" : "")" @onclick="() => SwitchTab(true)">
+                ✨ @(IsTr ? "Üye Ol" : "Sign Up")
+            </button>
+        </div>
+
+        <!-- Form Fields -->
+        <div class="d-flex flex-column gap-3 mb-4">
+            @if (_isRegisterTab)
+            {
+                <div>
+                    <label class="field-lbl">@(IsTr ? "Kaptan Adın" : "Captain Name")</label>
+                    <input type="text" class="auth-input w-full" placeholder="@(IsTr ? "Örn. Kaptan Deniz" : "e.g. Captain Alex")" @bind="_captainName" maxlength="28" />
+                </div>
+            }
+
+            <div>
+                <label class="field-lbl">@(IsTr ? "E-posta Adresi" : "Email Address")</label>
+                <input type="email" class="auth-input w-full" placeholder="kaptan@ornek.com" @bind="_email" maxlength="64" />
+            </div>
+
+            <div>
+                <label class="field-lbl">@(IsTr ? "Şifre (en az 4 karakter)" : "Password (min 4 chars)")</label>
+                <input type="password" class="auth-input w-full" placeholder="••••••" @bind="_password" maxlength="40" />
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <div class="auth-error-box pa-3 rounded-xl mb-3">⚠️ @_errorMessage</div>
+        }
+
+        @if (_isRegisterTab)
+        {
+            <button class="fun-btn fun-btn-primary w-full mb-3" @onclick="HandleRegister">
+                ⛵ @(IsTr ? "Hesap Oluştur & Başla" : "Create Account & Sail")
+            </button>
+        }
+        else
+        {
+            <button class="fun-btn fun-btn-primary w-full mb-3" @onclick="HandleLogin">
+                🔑 @(IsTr ? "Giriş Yap & Devam Et" : "Sign In & Continue")
+            </button>
+        }
+
+        <!-- Divider -->
+        <div class="or-divider my-3">
+            <span>@(IsTr ? "veya" : "or")</span>
+        </div>
+
+        <!-- Persistent Guest Mode & Backup Code Import -->
+        <div class="d-flex flex-column gap-2">
+            <button class="fun-btn fun-btn-light w-full" style="padding: 10px;" @onclick="HandleGuest">
+                🧭 @(IsTr ? "Üyeliksiz Devam Et (İlerleme Yine Kaydedilir)" : "Continue as Guest (Progress Still Saves)")
+            </button>
+            <button class="backup-toggle-btn" @onclick="() => _showBackupImport = !_showBackupImport">
+                📥 @(IsTr ? "Başka cihazdan Kaptan Yedek Kodu yükle" : "Restore Captain Backup Code from another device")
+            </button>
+        </div>
+
+        @if (_showBackupImport)
+        {
+            <div class="backup-import-panel pa-3 rounded-xl mt-3">
+                <input type="text" class="auth-input w-full mb-2" placeholder="FS1-eyJ..." @bind="_backupCodeInput" />
+                <button class="fun-btn fun-btn-success w-full" style="padding: 9px; font-size: 0.84rem;" @onclick="HandleImportBackup">
+                    ✅ @(IsTr ? "Yedek Koduyla İlerlememi Geri Yükle" : "Restore My Progress")
+                </button>
+            </div>
+        }
+    </div>
+</div>
+
+<style>
+    .auth-page-container {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        padding-top: calc(14px + env(safe-area-inset-top));
+        padding-bottom: calc(24px + env(safe-area-inset-bottom));
+        font-family: 'Outfit', sans-serif;
+    }
+    .lang-mini-toggle {
+        display: flex;
+        background: #ffffff;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 99px;
+        padding: 3px;
+        gap: 3px;
+    }
+    .lang-mini-toggle button {
+        border: none;
+        background: transparent;
+        padding: 4px 10px;
+        border-radius: 99px;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: #64748b;
+        cursor: pointer;
+    }
+    .lang-mini-toggle button.active { background: #0ea5e9; color: #ffffff; }
+    .auth-card {
+        background: #ffffff;
+        border: 2px solid #e0f2fe;
+        border-radius: 28px;
+        width: 100%;
+        max-width: 400px;
+        box-shadow: 0 12px 28px -6px rgba(2, 132, 199, 0.14);
+    }
+    .brand-badge {
+        display: inline-block;
+        background: #e0f2fe;
+        color: #0284c7;
+        font-size: 0.7rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        padding: 3px 11px;
+        border-radius: 99px;
+    }
+    .saved-captains-box {
+        background: #f0f9ff;
+        border: 1.5px solid #bae6fd;
+    }
+    .saved-label {
+        font-size: 0.74rem;
+        font-weight: 800;
+        color: #0369a1;
+    }
+    .saved-acc-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: #ffffff;
+        border: 1.5px solid #e0f2fe;
+        border-radius: 12px;
+        padding: 8px 10px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .saved-acc-row:hover { border-color: #0ea5e9; transform: translateY(-1px); }
+    .select-tag {
+        background: #e0f2fe;
+        color: #0369a1;
+        font-size: 0.72rem;
+        font-weight: 800;
+        padding: 3px 9px;
+        border-radius: 99px;
+    }
+    .auth-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        background: #f1f5f9;
+        padding: 4px;
+        border-radius: 14px;
+    }
+    .auth-tab {
+        border: none;
+        background: transparent;
+        padding: 9px;
+        border-radius: 10px;
+        font-family: 'Outfit', sans-serif;
+        font-weight: 800;
+        font-size: 0.86rem;
+        color: #64748b;
+        cursor: pointer;
+    }
+    .auth-tab.active {
+        background: #ffffff;
+        color: #0f172a;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+    .field-lbl {
+        display: block;
+        font-size: 0.76rem;
+        font-weight: 700;
+        color: #334155;
+        margin-bottom: 4px;
+    }
+    .auth-input {
+        border: 2px solid #e2e8f0;
+        border-radius: 13px;
+        padding: 10px 13px;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: #0f172a;
+        background: #f8fafc;
+        outline: none;
+    }
+    .auth-input:focus { border-color: #0ea5e9; background: #ffffff; }
+    .auth-error-box {
+        background: #fff1f2;
+        border: 1.5px solid #fecdd3;
+        color: #be123c;
+        font-size: 0.82rem;
+        font-weight: 700;
+    }
+    .or-divider {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #94a3b8;
+        font-size: 0.78rem;
+        font-weight: 700;
+    }
+    .or-divider::before, .or-divider::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: #e2e8f0;
+    }
+    .backup-toggle-btn {
+        border: none;
+        background: transparent;
+        color: #0284c7;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.8rem;
+        font-weight: 700;
+        padding: 6px;
+        cursor: pointer;
+        text-decoration: underline;
+    }
+    .backup-import-panel {
+        background: #f0fdf4;
+        border: 1.5px solid #bbf7d0;
+    }
+    .w-full { width: 100%; }
+</style>
+
+@code {
+    private bool _isRegisterTab = false;
+    private string _captainName = "";
+    private string _email = "";
+    private string _password = "";
+    private string _errorMessage = "";
+    private bool _showBackupImport = false;
+    private string _backupCodeInput = "";
+    private List<SavedAccountSummary> _savedAccounts = new();
+
+    private bool IsTr => Loc.CurrentLanguage == "tr";
+
+    protected override void OnInitialized()
+    {
+        Loc.OnChange += StateHasChanged;
+        _savedAccounts = StateStore.GetSavedAccountSummaries();
+        // If no accounts exist on device yet, default to Sign Up tab for smooth first-time UX
+        _isRegisterTab = _savedAccounts.Count == 0;
+    }
+
+    private async Task SwitchTab(bool register)
+    {
+        await SoundFx.PlayClickAsync();
+        _isRegisterTab = register;
+        _errorMessage = "";
+    }
+
+    private async Task SelectSavedAccount(SavedAccountSummary acc)
+    {
+        await SoundFx.PlayClickAsync();
+        if (acc.IsGuest)
+        {
+            await HandleGuest();
+            return;
+        }
+        _email = acc.Email;
+        _isRegisterTab = false;
+        _errorMessage = "";
+    }
+
+    private async Task HandleRegister()
+    {
+        _errorMessage = "";
+        var (ok, err) = StateStore.RegisterAccount(_email, _password, _captainName);
+        if (!ok)
+        {
+            await SoundFx.PlayWrongAsync();
+            _errorMessage = err switch
+            {
+                "invalid_email" => IsTr ? "Lütfen geçerli bir e-posta adresi gir." : "Please enter a valid email address.",
+                "weak_password" => IsTr ? "Şifre en az 4 karakter olmalıdır." : "Password must be at least 4 characters.",
+                "email_exists" => IsTr ? "Bu e-posta zaten kayıtlı! Giriş Yap sekmesini kullan." : "Email already registered! Use Sign In.",
+                _ => IsTr ? "Kayıt tamamlanamadı." : "Registration failed."
+            };
+            return;
+        }
+
+        await SoundFx.PlayVictoryAsync();
+        Snackbar.Add(IsTr ? "Hoş geldin Kaptan! Hesabın oluşturuldu! ⛵" : "Welcome Captain! Account created! ⛵", Severity.Success);
+        NavigateAfterAuth();
+    }
+
+    private async Task HandleLogin()
+    {
+        _errorMessage = "";
+        var (ok, err) = StateStore.LoginAccount(_email, _password);
+        if (!ok)
+        {
+            await SoundFx.PlayWrongAsync();
+            _errorMessage = err switch
+            {
+                "account_not_found" => IsTr ? "Bu e-posta ile kayıtlı kaptan bulunamadı. Önce 'Üye Ol' sekmesinden hesap aç!" : "No captain found with this email. Sign up first!",
+                "wrong_password" => IsTr ? "Şifre hatalı, lütfen tekrar dene." : "Incorrect password, please try again.",
+                _ => IsTr ? "Giriş yapılamadı." : "Sign in failed."
+            };
+            return;
+        }
+
+        await SoundFx.PlayCorrectAsync();
+        Snackbar.Add(IsTr ? $"Tekrar hoş geldin {StateStore.Stats.FirstName}! Kaldığın yerden devam! ⚓" : $"Welcome back {StateStore.Stats.FirstName}! Picking up right where you left off! ⚓", Severity.Success);
+        NavigateAfterAuth();
+    }
+
+    private async Task HandleGuest()
+    {
+        await SoundFx.PlayClickAsync();
+        StateStore.ContinueAsGuest();
+        NavigateAfterAuth();
+    }
+
+    private async Task HandleImportBackup()
+    {
+        if (StateStore.ImportBackupCode(_backupCodeInput))
+        {
+            await SoundFx.PlayVictoryAsync();
+            Snackbar.Add(IsTr ? "Tüm ilerlemen ve sertifikan geri yüklendi! 🎉" : "All progress & certificate restored! 🎉", Severity.Success);
+            NavigateAfterAuth();
+        }
+        else
+        {
+            await SoundFx.PlayWrongAsync();
+            _errorMessage = IsTr ? "Geçersiz yedek kodu. 'FS1-...' kodunun tamamını yapıştırdığından emin ol." : "Invalid backup code. Make sure you pasted the full 'FS1-...' code.";
+        }
+    }
+
+    private void NavigateAfterAuth()
+    {
+        Navigation.NavigateTo(StateStore.Stats.OnboardingCompleted ? "/" : "/onboarding");
+    }
+
+    public void Dispose()
+    {
+        Loc.OnChange -= StateHasChanged;
+    }
+}

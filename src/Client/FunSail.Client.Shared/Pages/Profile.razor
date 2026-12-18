@@ -5,6 +5,7 @@
 @inject SoundFxService SoundFx
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
 
 <div class="profile-page-container px-4 py-4 pb-20">
     <!-- Captain Profile Hero Card -->
@@ -29,7 +30,11 @@
             </div>
         }
 
-        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mb-3">@Loc["profile_member_since"]</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mb-2">
+            @(StateStore.IsGuest
+                ? (IsTr ? "🧭 Misafir Kaptan Profili (Cihazda Kayıtlı)" : "🧭 Guest Captain Profile (Saved on Device)")
+                : $"📧 {StateStore.CurrentAccountEmail}")
+        </MudText>
         <div class="d-flex justify-center gap-2 flex-wrap">
             <span class="rank-pill">⚓ @Loc.Get("profile_rank", GetRankTitle())</span>
             <span class="level-pill">⭐ @Loc.Get("layout_level", StateStore.Stats.CurrentLevel)</span>
@@ -150,6 +155,92 @@
         </div>
     </div>
 
+    <!-- Captain Account & Cross-Device Backup Card -->
+    <div class="account-section bg-white border border-light rounded-2xl pa-4 shadow-sm mb-5">
+        <div class="d-flex justify-space-between align-center mb-2">
+            <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">
+                🪪 @(IsTr ? "Kaptan Hesabı & Yedekleme" : "Captain Account & Backup")
+            </MudText>
+            <span class="acc-status-pill @(StateStore.IsGuest ? "guest" : "member")">
+                @(StateStore.IsGuest ? (IsTr ? "Misafir" : "Guest") : (IsTr ? "Kayıtlı" : "Member"))
+            </span>
+        </div>
+
+        <div class="acc-info-strip pa-3 rounded-xl mb-3">
+            <div class="fw-bold text-navy" style="font-size: 0.85rem;">
+                @(StateStore.IsGuest
+                    ? (IsTr ? "Üyeliksiz Misafir Profil (Cihazda Kayıtlı)" : "Guest Profile (Saved Locally on Device)")
+                    : StateStore.CurrentAccountEmail)
+            </div>
+            <div class="text-secondary" style="font-size: 0.74rem; line-height: 1.45;">
+                @(IsTr
+                    ? "Tüm derslerin, simülatör skorların ve sertifikan her çıkışta otomatik saklanır. Yeni cihaza geçerken Yedek Kodunu kullanabilirsin."
+                    : "All lessons, simulator scores, and your certificate save automatically. Use your Backup Code anytime to move to a new device.")
+            </div>
+        </div>
+
+        <div class="d-flex flex-column gap-2">
+            <button class="fun-btn fun-btn-primary w-full" style="padding: 10px; font-size: 0.86rem;" @onclick="CopyBackupCode">
+                📤 @(IsTr ? "Yedek Kodunu Oluştur & Kopyala" : "Export & Copy Backup Code")
+            </button>
+
+            @if (!string.IsNullOrEmpty(_exportedBackupCode))
+            {
+                <div class="backup-code-box pa-3 rounded-xl">
+                    <div class="fw-bold text-navy mb-1" style="font-size: 0.74rem;">
+                        ✅ @(IsTr ? "Yedek Kodun Hazır (Güvenli bir yere not al):" : "Your Backup Code (Save it somewhere safe):")
+                    </div>
+                    <input type="text" class="backup-code-input w-full" value="@_exportedBackupCode" readonly />
+                </div>
+            }
+
+            <button class="fun-btn fun-btn-light w-full" style="padding: 9px; font-size: 0.84rem;" @onclick="() => _showRestorePanel = !_showRestorePanel">
+                📥 @(IsTr ? "Yedek Kodu Yükle (Geri Yükle)" : "Restore from Backup Code")
+            </button>
+
+            @if (_showRestorePanel)
+            {
+                <div class="backup-code-box pa-3 rounded-xl">
+                    <input type="text" class="backup-code-input w-full mb-2" placeholder="FS1-eyJ..." @bind="_restoreCodeInput" />
+                    <button class="fun-btn fun-btn-success w-full" style="padding: 8px; font-size: 0.82rem;" @onclick="ImportBackupCode">
+                        ✅ @(IsTr ? "İlerlemeyi Geri Yükle" : "Restore Progress")
+                    </button>
+                </div>
+            }
+
+            <button class="fun-btn fun-btn-light w-full" style="color: #0369a1; border-color: #bae6fd; padding: 10px; font-size: 0.86rem;" @onclick="LogoutOrSwitchAccount">
+                🚪 @(StateStore.IsGuest
+                    ? (IsTr ? "Ücretsiz Üyelik Aç / Kaptan Değiştir" : "Create Free Account / Switch Captain")
+                    : (IsTr ? "Çıkış Yap / Kaptan Değiştir (İlerleme Saklanır)" : "Sign Out / Switch Captain (Progress Kept)"))
+            </button>
+
+            @if (!_confirmingDeleteAccount)
+            {
+                <button class="fun-btn fun-btn-light w-full" style="color: #be123c; border-color: #fecdd3; padding: 9px; font-size: 0.82rem;" @onclick="() => _confirmingDeleteAccount = true">
+                    🗑️ @(IsTr ? "Hesabı Kalıcı Olarak Sil" : "Delete Account Permanently")
+                </button>
+            }
+            else
+            {
+                <div class="delete-confirm-box pa-3 rounded-xl">
+                    <div class="fw-bold mb-2" style="font-size: 0.8rem; color: #9f1239;">
+                        ⚠️ @(IsTr
+                            ? "Bu Kaptan Hesabı ve tüm ilerlemesi cihazdan kalıcı olarak silinecek. Emin misin?"
+                            : "This Captain Account and all its progress will be permanently deleted from this device. Are you sure?")
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="fun-btn fun-btn-light flex-grow-1" style="padding: 8px; font-size: 0.8rem;" @onclick="() => _confirmingDeleteAccount = false">
+                            @(IsTr ? "Vazgeç" : "Cancel")
+                        </button>
+                        <button class="fun-btn flex-grow-1" style="background: #e11d48; color: #fff; box-shadow: 0 3px 0 #9f1239; padding: 8px; font-size: 0.8rem;" @onclick="ConfirmDeleteAccount">
+                            @(IsTr ? "Evet, Kalıcı Sil" : "Yes, Delete Forever")
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
     <!-- Language & App Settings -->
     <div class="language-section bg-white border border-light rounded-2xl pa-4 shadow-sm mb-5">
         <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit mb-3">⚙️ @Loc["profile_language_setting"]</MudText>
@@ -183,7 +274,7 @@
                 📄 @(Loc.CurrentLanguage == "tr" ? "Gizlilik Politikası (Tam Metin)" : "Privacy Policy (Full Text)")
             </button>
             <button class="fun-btn fun-btn-light w-full" style="color: #be123c; border-color: #fecdd3; padding: 10px;" @onclick="ResetProgress">
-                🗑️ @Loc["profile_reset_btn"]
+                🔄 @Loc["profile_reset_btn"]
             </button>
         </div>
     </div>
@@ -204,12 +295,12 @@
             {
                 <div class="privacy-body">
                     <div class="privacy-highlight mb-3">
-                        FunSail %100 ücretsiz ve reklamsız bir eğitim oyunudur. Kişisel verilerinizi toplamaz, satmaz ve takip etmeyiz.
+                        FunSail %100 ücretsiz ve reklamsız bir eğitim oyunudur. Kişisel verilerinizi toplamaz, satmaz ve dış sunuculara göndermeyiz.
                     </div>
-                    <p><b>1. Yerel Kayıt:</b> Kaptan takma adı, XP puanları, tamamlanan adalar, rozetler, tekne görünümleri ve mutfak alışveriş listeniz yalnızca kendi cihazınızda saklanır.</p>
+                    <p><b>1. Yerel Kaptan Hesabı & Kayıt:</b> İsteğe bağlı oluşturduğunuz Kaptan Hesabı (e-posta etiketi, SHA-256 tuzlanmış şifre özeti), XP puanları, tamamlanan adalar, sınav sertifikası, rozetler, tekne görünümleri ve mutfak listeniz yalnızca kendi cihazınızda saklanır.</p>
                     <p><b>2. Harita Görünümü:</b> Dersler, mini oyunlar ve simülatör tamamen çevrimdışı çalışır. Yalnızca <i>Keşfet → Limanlar → Harita</i> sekmesini açarsanız OpenStreetMap üzerinden harita karoları yüklenir.</p>
-                    <p><b>3. Çocuk Güvenliği:</b> Hiçbir yaş grubundan kişisel bilgi toplanmaz (KVKK, GDPR ve COPPA uyumludur).</p>
-                    <p><b>4. Veri Silme:</b> Profil ekranındaki <i>İlerlemeyi Sıfırla</i> butonu ile cihazınızdaki tüm veriyi anında silebilirsiniz.</p>
+                    <p><b>3. Çocuk Güvenliği:</b> Hiçbir yaş grubundan kişisel bilgi toplanmaz veya dış sunuculara iletilmez (KVKK, GDPR ve COPPA uyumludur).</p>
+                    <p><b>4. Hesap & Veri Silme:</b> Profil ekranındaki <i>Hesabı Kalıcı Olarak Sil</i> düğmesi ile hesabınızı ve cihazınızdaki tüm veriyi anında silebilirsiniz.</p>
                     <p><b>5. Güvenlik Uyarısı:</b> FunSail karada eğitim ve pratik amaçlıdır. Gerçek suda her zaman onaylı can yeleği kullanın ve sertifikalı eğitmenle çalışın.</p>
                 </div>
             }
@@ -217,12 +308,12 @@
             {
                 <div class="privacy-body">
                     <div class="privacy-highlight mb-3">
-                        FunSail is 100% free and ad-free. We do not collect, sell, or track any personal information.
+                        FunSail is 100% free and ad-free. We never collect, sell, or transmit your personal data to external servers.
                     </div>
-                    <p><b>1. On-Device Storage:</b> Your captain nickname, Knots XP, completed islands, badges, boat skins, and galley checklist stay strictly on your own device.</p>
+                    <p><b>1. On-Device Account & Storage:</b> Optional local Captain Accounts (email label & salted SHA-256 password hash), Knots XP, completed islands, exam certificate, badges, boat skins, and galley checklist stay strictly on your own device.</p>
                     <p><b>2. Map View:</b> Lessons, mini-games, and the 2D simulator run 100% offline. Only the optional <i>Explore → Marinas → Map</i> view fetches map tiles from OpenStreetMap.</p>
-                    <p><b>3. Children's Privacy:</b> Zero personal data is collected from users of any age (COPPA, GDPR & KVKK compliant).</p>
-                    <p><b>4. Data Deletion:</b> Erase all local data anytime via <i>Profile → Reset Progress</i> or by uninstalling the app.</p>
+                    <p><b>3. Children's Privacy:</b> Zero personal data is collected or transmitted from users of any age (COPPA, GDPR & KVKK compliant).</p>
+                    <p><b>4. Account & Data Deletion:</b> Permanently delete your Captain Account and all local data anytime via <i>Profile → Delete Account Permanently</i> or by uninstalling the app.</p>
                     <p><b>5. Safety Notice:</b> FunSail is an educational simulator. Always wear a certified lifejacket and train with a qualified instructor on real water.</p>
                 </div>
             }
@@ -453,6 +544,43 @@
         line-height: 1.55;
         margin-bottom: 10px;
     }
+
+    .acc-status-pill {
+        font-size: 0.72rem;
+        font-weight: 800;
+        padding: 3px 10px;
+        border-radius: 99px;
+    }
+    .acc-status-pill.member {
+        background: #dcfce7;
+        color: #166534;
+    }
+    .acc-status-pill.guest {
+        background: #fef3c7;
+        color: #92400e;
+    }
+    .acc-info-strip {
+        background: #f0f9ff;
+        border: 1.5px solid #bae6fd;
+    }
+    .backup-code-box {
+        background: #f8fafc;
+        border: 1.5px dashed #94a3b8;
+    }
+    .backup-code-input {
+        border: 1.5px solid #cbd5e1;
+        border-radius: 10px;
+        padding: 7px 10px;
+        font-family: monospace;
+        font-size: 0.78rem;
+        color: #0f172a;
+        background: #ffffff;
+        outline: none;
+    }
+    .delete-confirm-box {
+        background: #fff1f2;
+        border: 1.5px solid #fda4af;
+    }
 </style>
 
 @code {
@@ -462,6 +590,13 @@
     private bool _editingName = false;
     private string _editNameInput = "";
     private bool _showPrivacyModal = false;
+
+    private string _exportedBackupCode = string.Empty;
+    private bool _showRestorePanel = false;
+    private string _restoreCodeInput = string.Empty;
+    private bool _confirmingDeleteAccount = false;
+
+    private bool IsTr => Loc.CurrentLanguage == "tr";
 
     private async Task OpenPrivacyModal()
     {
@@ -473,6 +608,11 @@
 
     protected override void OnInitialized()
     {
+        if (!StateStore.IsLoggedIn)
+        {
+            Navigation.NavigateTo("/account");
+            return;
+        }
         Loc.OnChange += RefreshData;
         StateStore.OnChange += RefreshData;
         RefreshData();
@@ -502,6 +642,67 @@
             StateStore.UpdateCaptainName(parts[0], parts.Length > 1 ? parts[1] : "");
         }
         _editingName = false;
+    }
+
+    private async Task CopyBackupCode()
+    {
+        await SoundFx.PlayClickAsync();
+        _exportedBackupCode = StateStore.ExportBackupCode();
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("navigator.clipboard.writeText", _exportedBackupCode);
+            Snackbar.Add(
+                IsTr ? "Yedek kodun panoya kopyalandı! Başka bir cihaza yapıştırabilirsin." : "Backup code copied to clipboard! Paste it on another device anytime.",
+                Severity.Success);
+        }
+        catch
+        {
+            Snackbar.Add(
+                IsTr ? "Yedek kodun oluşturuldu! Aşağıdaki kutudan kopyalayabilirsin." : "Backup code generated! Copy it from the box below.",
+                Severity.Info);
+        }
+    }
+
+    private async Task ImportBackupCode()
+    {
+        await SoundFx.PlayClickAsync();
+        if (StateStore.ImportBackupCode(_restoreCodeInput))
+        {
+            await SoundFx.PlayVictoryAsync();
+            _restoreCodeInput = string.Empty;
+            _showRestorePanel = false;
+            Snackbar.Add(
+                IsTr ? "Harika! Kaptan ilerlemen başarıyla geri yüklendi." : "Awesome! Your captain progress has been restored.",
+                Severity.Success);
+        }
+        else
+        {
+            await SoundFx.PlayWrongAsync();
+            Snackbar.Add(
+                IsTr ? "Yedek kodu geçersiz veya eksik. FS1- ile başlayan kodu kontrol et." : "Invalid backup code. Please check the FS1-... code and try again.",
+                Severity.Error);
+        }
+    }
+
+    private async Task LogoutOrSwitchAccount()
+    {
+        await SoundFx.PlayClickAsync();
+        StateStore.LogoutAccount();
+        Snackbar.Add(
+            IsTr ? "İlerlemen güvenle kaydedildi. İstediğin zaman geri dönebilirsin!" : "Your progress is safely saved. Sign back in anytime!",
+            Severity.Info);
+        Navigation.NavigateTo("/account");
+    }
+
+    private async Task ConfirmDeleteAccount()
+    {
+        await SoundFx.PlayClickAsync();
+        _confirmingDeleteAccount = false;
+        StateStore.DeleteCurrentAccount();
+        Snackbar.Add(
+            IsTr ? "Kaptan hesabın ve cihazdaki tüm verilerin kalıcı olarak silindi." : "Your Captain Account and all device data were permanently deleted.",
+            Severity.Info);
+        Navigation.NavigateTo("/account");
     }
 
     private async Task ChangeLanguage(string lang)

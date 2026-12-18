@@ -246,6 +246,13 @@
     protected override void OnInitialized()
     {
         Loc.OnChange += StateHasChanged;
+        var existingName = $"{StateStore.Stats.FirstName} {StateStore.Stats.LastName}".Trim();
+        if (!string.IsNullOrWhiteSpace(existingName) &&
+            !existingName.Equals("Kaptan", StringComparison.OrdinalIgnoreCase) &&
+            !existingName.Equals("Captain", StringComparison.OrdinalIgnoreCase))
+        {
+            _captainName = existingName;
+        }
     }
 
     private void SetLang(string lang)
