@@ -183,7 +183,7 @@ namespace FunSail.Client.Shared.Services
                 .ToList();
         }
 
-        public (bool Success, string ErrorCode) RegisterAccount(string email, string password, string captainName)
+        public (bool Success, string ErrorCode) RegisterAccount(string email, string password, string captainName, bool carryOverGuestProgress = false)
         {
             var normEmail = NormalizeEmail(email);
             if (string.IsNullOrWhiteSpace(normEmail) || !normEmail.Contains('@') || normEmail == GuestEmail)
@@ -195,13 +195,30 @@ namespace FunSail.Client.Shared.Services
             if (_accounts.ContainsKey(normEmail))
                 return (false, "email_exists");
 
-            var stats = CreateDefaultStats();
-            stats.Email = normEmail;
-            if (!string.IsNullOrWhiteSpace(captainName))
+            PersistedUserState initialState;
+            if (carryOverGuestProgress && IsLoggedIn && IsGuest)
+            {
+                initialState = BuildCurrentSnapshot();
+                initialState.Stats ??= CreateDefaultStats();
+                initialState.Stats.Email = normEmail;
+            }
+            else
+            {
+                var stats = CreateDefaultStats();
+                stats.Email = normEmail;
+                initialState = new PersistedUserState
+                {
+                    Stats = stats,
+                    PreferredLanguage = PreferredLanguage,
+                    SoundEnabled = SoundEnabled
+                };
+            }
+
+            if (!string.IsNullOrWhiteSpace(captainName) && initialState.Stats != null)
             {
                 var parts = captainName.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-                stats.FirstName = parts[0];
-                stats.LastName = parts.Length > 1 ? parts[1] : "";
+                initialState.Stats.FirstName = parts[0];
+                initialState.Stats.LastName = parts.Length > 1 ? parts[1] : "";
             }
 
             var record = new AccountRecord
@@ -211,12 +228,7 @@ namespace FunSail.Client.Shared.Services
                 IsGuest = false,
                 CreatedAtUtc = DateTime.UtcNow,
                 LastLoginUtc = DateTime.UtcNow,
-                State = new PersistedUserState
-                {
-                    Stats = stats,
-                    PreferredLanguage = PreferredLanguage,
-                    SoundEnabled = SoundEnabled
-                }
+                State = initialState
             };
 
             _accounts[normEmail] = record;
@@ -736,9 +748,36 @@ namespace FunSail.Client.Shared.Services
             CaptainExamPassedDate = snapshot.CaptainExamPassedDate;
         }
 
+        private void EnsureGuestSessionInternal()
+        {
+            if (!_accounts.TryGetValue(GuestEmail, out var guest))
+            {
+                var stats = CreateDefaultStats();
+                stats.Email = GuestEmail;
+                guest = new AccountRecord
+                {
+                    Email = GuestEmail,
+                    PasswordHash = string.Empty,
+                    IsGuest = true,
+                    CreatedAtUtc = DateTime.UtcNow,
+                    LastLoginUtc = DateTime.UtcNow,
+                    State = BuildCurrentSnapshot()
+                };
+                guest.State.Stats ??= stats;
+                guest.State.Stats.Email = GuestEmail;
+                _accounts[GuestEmail] = guest;
+            }
+            CurrentAccountEmail = GuestEmail;
+            IsLoggedIn = true;
+            _storage.SetString(ActiveSessionKey, GuestEmail);
+        }
+
         private void SaveState()
         {
-            if (!IsLoggedIn || string.IsNullOrEmpty(CurrentAccountEmail)) return;
+            if (!IsLoggedIn || string.IsNullOrEmpty(CurrentAccountEmail))
+            {
+                EnsureGuestSessionInternal();
+            }
             if (_accounts.TryGetValue(CurrentAccountEmail, out var record))
             {
                 record.State = BuildCurrentSnapshot();
@@ -813,6 +852,19 @@ namespace FunSail.Client.Shared.Services
             if (!string.IsNullOrWhiteSpace(activeEmail) && _accounts.TryGetValue(activeEmail, out var record))
             {
                 ApplyAccountRecord(record);
+                return;
+            }
+
+            // Default to persistent guest mode so the app works 100% seamlessly without login!
+            if (_accounts.TryGetValue(GuestEmail, out var guest))
+            {
+                ApplyAccountRecord(guest);
+                _storage.SetString(ActiveSessionKey, GuestEmail);
+            }
+            else
+            {
+                EnsureGuestSessionInternal();
+                SaveAccountsRegistry();
             }
         }
 

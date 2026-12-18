@@ -7,8 +7,11 @@
 @inject ISnackbar Snackbar
 
 <div class="auth-page-container pa-4">
-    <!-- Top Language Toggle -->
-    <div class="d-flex justify-end w-full mb-3" style="max-width: 400px;">
+    <!-- Top Navigation & Language Toggle -->
+    <div class="d-flex justify-space-between align-center w-full mb-3" style="max-width: 400px;">
+        <button class="back-guest-btn" @onclick="HandleGuest">
+            ← @(IsTr ? "Üyeliksiz Devam Et" : "Play Without Login")
+        </button>
         <div class="lang-mini-toggle">
             <button class="@(Loc.CurrentLanguage == "tr" ? "active" : "")" @onclick='() => Loc.SetLanguage("tr")'>🇹🇷 TR</button>
             <button class="@(Loc.CurrentLanguage == "en" ? "active" : "")" @onclick='() => Loc.SetLanguage("en")'>🇬🇧 EN</button>
@@ -27,7 +30,7 @@
                     : (IsTr ? "Kaptan Girişi" : "Captain Sign In"))
             </MudText>
             <MudText Typo="Typo.caption" Class="text-secondary d-block mt-1">
-                @(IsTr ? "Tüm adaların, XP puanların ve sertifikan otomatik kaydedilir — asla sıfırdan başlamazsın!" : "Your islands, Knots XP, and certificate save automatically—never start over!")
+                @(IsTr ? "Üyelik tamamen isteğe bağlıdır! İstersen hesap açmadan da tüm oyunu oynayıp kaydedebilirsin." : "Account is 100% optional! You can play and save everything without signing in.")
             </MudText>
         </div>
 
@@ -83,6 +86,14 @@
                 <label class="field-lbl">@(IsTr ? "Şifre (en az 4 karakter)" : "Password (min 4 chars)")</label>
                 <input type="password" class="auth-input w-full" placeholder="••••••" @bind="_password" maxlength="40" />
             </div>
+
+            @if (_isRegisterTab && _hasGuestProgressToCarry)
+            {
+                <label class="carry-guest-row pa-2 rounded-xl d-flex align-center gap-2">
+                    <input type="checkbox" @bind="_carryOverGuest" />
+                    <span>@(IsTr ? "Mevcut misafir ilerlememi yeni hesabıma aktar" : "Keep my current guest progress in this new account")</span>
+                </label>
+            }
         </div>
 
         @if (!string.IsNullOrEmpty(_errorMessage))
@@ -287,6 +298,25 @@
         background: #f0fdf4;
         border: 1.5px solid #bbf7d0;
     }
+    .back-guest-btn {
+        border: 1.5px solid #bae6fd;
+        background: #ffffff;
+        color: #0369a1;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.78rem;
+        font-weight: 800;
+        padding: 6px 12px;
+        border-radius: 99px;
+        cursor: pointer;
+    }
+    .carry-guest-row {
+        background: #ecfdf5;
+        border: 1.5px solid #a7f3d0;
+        color: #065f46;
+        font-size: 0.78rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
     .w-full { width: 100%; }
 </style>
 
@@ -298,6 +328,8 @@
     private string _errorMessage = "";
     private bool _showBackupImport = false;
     private string _backupCodeInput = "";
+    private bool _hasGuestProgressToCarry = false;
+    private bool _carryOverGuest = true;
     private List<SavedAccountSummary> _savedAccounts = new();
 
     private bool IsTr => Loc.CurrentLanguage == "tr";
@@ -306,8 +338,18 @@
     {
         Loc.OnChange += StateHasChanged;
         _savedAccounts = StateStore.GetSavedAccountSummaries();
-        // If no accounts exist on device yet, default to Sign Up tab for smooth first-time UX
-        _isRegisterTab = _savedAccounts.Count == 0;
+        _hasGuestProgressToCarry = StateStore.IsLoggedIn && StateStore.IsGuest &&
+            (StateStore.Stats.OnboardingCompleted || StateStore.Stats.TotalXp > 0 || StateStore.CompletedLessons.Count > 0);
+        if (_hasGuestProgressToCarry)
+        {
+            var existing = $"{StateStore.Stats.FirstName} {StateStore.Stats.LastName}".Trim();
+            if (!existing.Equals("Kaptan Adayı", StringComparison.OrdinalIgnoreCase) && !existing.Equals("Kaptan", StringComparison.OrdinalIgnoreCase))
+            {
+                _captainName = existing;
+            }
+        }
+        // Default to Sign Up tab if no registered (non-guest) accounts exist yet
+        _isRegisterTab = !_savedAccounts.Any(a => !a.IsGuest);
     }
 
     private async Task SwitchTab(bool register)
@@ -333,7 +375,7 @@
     private async Task HandleRegister()
     {
         _errorMessage = "";
-        var (ok, err) = StateStore.RegisterAccount(_email, _password, _captainName);
+        var (ok, err) = StateStore.RegisterAccount(_email, _password, _captainName, _hasGuestProgressToCarry && _carryOverGuest);
         if (!ok)
         {
             await SoundFx.PlayWrongAsync();

@@ -610,8 +610,7 @@
     {
         if (!StateStore.IsLoggedIn)
         {
-            Navigation.NavigateTo("/account");
-            return;
+            StateStore.ContinueAsGuest();
         }
         Loc.OnChange += RefreshData;
         StateStore.OnChange += RefreshData;
@@ -687,10 +686,13 @@
     private async Task LogoutOrSwitchAccount()
     {
         await SoundFx.PlayClickAsync();
-        StateStore.LogoutAccount();
-        Snackbar.Add(
-            IsTr ? "İlerlemen güvenle kaydedildi. İstediğin zaman geri dönebilirsin!" : "Your progress is safely saved. Sign back in anytime!",
-            Severity.Info);
+        if (!StateStore.IsGuest)
+        {
+            StateStore.LogoutAccount();
+            Snackbar.Add(
+                IsTr ? "İlerlemen güvenle kaydedildi. İstediğin zaman geri dönebilirsin!" : "Your progress is safely saved. Sign back in anytime!",
+                Severity.Info);
+        }
         Navigation.NavigateTo("/account");
     }
 

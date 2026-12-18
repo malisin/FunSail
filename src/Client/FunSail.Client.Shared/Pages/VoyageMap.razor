@@ -414,8 +414,7 @@
 
         if (!StateStore.IsLoggedIn)
         {
-            Navigation.NavigateTo("/account");
-            return;
+            StateStore.ContinueAsGuest();
         }
 
         if (!StateStore.Stats.OnboardingCompleted)

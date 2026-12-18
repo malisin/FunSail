@@ -38,6 +38,10 @@
             <button class="fun-btn fun-btn-primary w-full" style="font-size: 1.02rem; padding: 15px;" @onclick="NextStep">
                 @Loc["onboarding_button_start"]
             </button>
+
+            <button class="optional-login-link mt-3" @onclick='() => Navigation.NavigateTo("/account")'>
+                🔑 @(Loc.CurrentLanguage == "tr" ? "Zaten Kaptan Hesabın veya Yedek Kodun var mı? Giriş Yap" : "Already have a Captain Account or Backup Code? Sign In")
+            </button>
         </div>
     }
     else if (_step == 2)
@@ -232,6 +236,17 @@
         background-color: #e0f2fe;
     }
     .option-icon { font-size: 1.9rem; }
+    .optional-login-link {
+        border: none;
+        background: transparent;
+        color: #0284c7;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: underline;
+        padding: 6px;
+    }
 </style>
 
 @code {
