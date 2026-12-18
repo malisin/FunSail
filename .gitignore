@@ -14,6 +14,8 @@ Thumbs.db
 desktop.ini
 
 # Android / iOS signing keys & secrets (NEVER commit secrets!)
+signing/
+release_output/
 *.keystore
 *.jks
 *.p12
