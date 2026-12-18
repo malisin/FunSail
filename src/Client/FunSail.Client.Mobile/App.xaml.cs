@@ -1,4 +1,4 @@
-﻿namespace FunSail.Client.Mobile;
+namespace FunSail.Client.Mobile;
 
 public partial class App : Application
 {
@@ -9,6 +9,18 @@ public partial class App : Application
 
 	protected override Window CreateWindow(IActivationState? activationState)
 	{
-		return new Window(new MainPage()) { Title = "FunSail.Client.Mobile" };
+		var window = new Window(new MainPage())
+		{
+			Title = "FunSail"
+		};
+
+#if WINDOWS || MACCATALYST
+		window.Width = 460;
+		window.Height = 840;
+		window.MinimumWidth = 380;
+		window.MinimumHeight = 680;
+#endif
+
+		return window;
 	}
 }
