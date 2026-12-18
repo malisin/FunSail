@@ -1,0 +1,287 @@
+@inject LocalizationService Loc
+
+<div class="lesson-diagram-box rounded-2xl overflow-hidden mb-4">
+    @switch (DiagramKey)
+    {
+        case "boat-parts":
+            <!-- Island 1: Labeled Sailboat Anatomy + Port/Starboard -->
+            <svg viewBox="0 0 360 220" width="100%" height="auto" style="display:block;">
+                <defs>
+                    <linearGradient id="dSky" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#bae6fd" />
+                        <stop offset="100%" stop-color="#f0f9ff" />
+                    </linearGradient>
+                </defs>
+                <rect width="360" height="155" fill="url(#dSky)" />
+                <rect y="155" width="360" height="65" fill="#0284c7" />
+                <path d="M 0,155 Q 30,149 60,155 T 120,155 T 180,155 T 240,155 T 300,155 T 360,155" fill="none" stroke="#7dd3fc" stroke-width="2.5" />
+
+                <!-- Keel & Rudder -->
+                <path d="M 164,174 L 194,174 L 185,208 L 158,204 Z" fill="#1e293b" stroke="#fff" stroke-width="1.5" />
+                <path d="M 92,166 L 104,166 L 100,198 L 86,194 Z" fill="#f43f5e" stroke="#fff" stroke-width="1.5" />
+                <!-- Hull -->
+                <path d="M 78,144 L 278,139 C 264,168 232,176 178,176 C 122,176 92,168 78,144 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2.5" />
+                <line x1="86" y1="152" x2="270" y2="148" stroke="#0ea5e9" stroke-width="3.5" />
+                <!-- Sails -->
+                <path d="M 176,22 L 176,124 L 94,124 Q 130,72 176,22 Z" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+                <path d="M 184,30 L 268,132 L 184,128 Z" fill="#fef3c7" stroke="#f59e0b" stroke-width="2" />
+                <!-- Mast & Boom -->
+                <rect x="176" y="16" width="6" height="126" rx="2" fill="#334155" />
+                <rect x="92" y="123" width="88" height="7" rx="3" fill="#b45309" />
+
+                <!-- Labels -->
+                <text x="179" y="12" text-anchor="middle" font-size="10" font-weight="800" fill="#0f172a">@(IsTr ? "DİREK (MAST)" : "MAST")</text>
+                <text x="132" y="90" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0369a1">@(IsTr ? "ANA YELKEN" : "MAINSAIL")</text>
+                <text x="218" y="106" text-anchor="middle" font-size="9.5" font-weight="800" fill="#b45309">@(IsTr ? "FLOK" : "JIB")</text>
+                <text x="58" y="129" text-anchor="middle" font-size="9.5" font-weight="800" fill="#78350f">@(IsTr ? "BUMBA" : "BOOM")</text>
+                <text x="296" y="146" text-anchor="start" font-size="10" font-weight="800" fill="#0f172a">@(IsTr ? "PRUVA →" : "BOW →")</text>
+                <text x="64" y="150" text-anchor="end" font-size="10" font-weight="800" fill="#0f172a">@(IsTr ? "← PUPA" : "← STERN")</text>
+                <text x="202" y="202" text-anchor="start" font-size="9.5" font-weight="800" fill="#ffffff">@(IsTr ? "SALMA (KEEL)" : "KEEL")</text>
+                <text x="80" y="206" text-anchor="end" font-size="9.5" font-weight="800" fill="#fecdd3">@(IsTr ? "DÜMEN" : "RUDDER")</text>
+
+                <!-- Port/Starboard Mini Pills -->
+                <rect x="10" y="10" width="96" height="22" rx="11" fill="#fee2e2" stroke="#ef4444" stroke-width="1.5" />
+                <text x="58" y="24" text-anchor="middle" font-size="9.5" font-weight="800" fill="#b91c1c">🔴 @(IsTr ? "İSKELE = SOL" : "PORT = LEFT")</text>
+                <rect x="246" y="10" width="104" height="22" rx="11" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5" />
+                <text x="298" y="24" text-anchor="middle" font-size="9.5" font-weight="800" fill="#15803d">🟢 @(IsTr ? "SANCAK = SAĞ" : "STBD = RIGHT")</text>
+            </svg>
+            break;
+
+        case "wind-rose":
+            <!-- Island 2: 360 Points of Sail Wind Wheel -->
+            <svg viewBox="0 0 360 230" width="100%" height="auto" style="display:block; background:#f0f9ff;">
+                <!-- No-Go Zone Wedge (Top) -->
+                <path d="M 180,122 L 118,36 A 105,105 0 0,1 242,36 Z" fill="#fee2e2" stroke="#f43f5e" stroke-width="2" stroke-dasharray="5 3" />
+                <!-- Fast Beam Reach Zones (Left/Right) -->
+                <path d="M 180,122 L 80,82 A 105,105 0 0,0 80,162 Z" fill="#dcfce7" opacity="0.85" />
+                <path d="M 180,122 L 280,82 A 105,105 0 0,1 280,162 Z" fill="#dcfce7" opacity="0.85" />
+                <!-- Outer Ring -->
+                <circle cx="180" cy="122" r="95" fill="none" stroke="#bae6fd" stroke-width="2" stroke-dasharray="4 4" />
+
+                <!-- Wind Arrows Top -->
+                <line x1="180" y1="6" x2="180" y2="34" stroke="#0284c7" stroke-width="3" />
+                <path d="M 173,26 L 180,36 L 187,26" fill="none" stroke="#0284c7" stroke-width="3" />
+                <text x="180" y="54" text-anchor="middle" font-size="9.5" font-weight="800" fill="#be123c">⛔ @(IsTr ? "KÖR NOKTA" : "NO-GO ZONE")</text>
+
+                <!-- Center Compass Dot -->
+                <circle cx="180" cy="122" r="14" fill="#0ea5e9" />
+                <text x="180" y="126" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">⛵</text>
+
+                <!-- Labels around clock -->
+                <text x="270" y="64" text-anchor="start" font-size="9.5" font-weight="800" fill="#0369a1">45° @(IsTr ? "ORSA" : "CLOSE HAULED")</text>
+                <text x="282" y="125" text-anchor="start" font-size="10" font-weight="800" fill="#15803d">90° @(IsTr ? "APAZ ⚡" : "BEAM REACH ⚡")</text>
+                <text x="266" y="185" text-anchor="start" font-size="9.5" font-weight="800" fill="#0369a1">135° @(IsTr ? "GENİŞ APAZ" : "BROAD REACH")</text>
+                <text x="180" y="220" text-anchor="middle" font-size="10" font-weight="800" fill="#0f172a">180° @(IsTr ? "PUPA (Yelken Tam Açık)" : "RUNNING (Sails Full Out)")</text>
+
+                <text x="90" y="64" text-anchor="end" font-size="9" font-weight="700" fill="#64748b">@(IsTr ? "Sıkı Trim" : "Tight Trim")</text>
+                <text x="76" y="125" text-anchor="end" font-size="9.5" font-weight="800" fill="#15803d">@(IsTr ? "EN HIZLI!" : "FASTEST!")</text>
+                <text x="92" y="185" text-anchor="end" font-size="9" font-weight="700" fill="#64748b">@(IsTr ? "Açık Trim" : "Loose Trim")</text>
+            </svg>
+            break;
+
+        case "knots-chart":
+            <!-- Island 3: 4 Essential Knots Grid -->
+            <svg viewBox="0 0 360 190" width="100%" height="auto" style="display:block; background:#fffbeb;">
+                <!-- 4 Boxes -->
+                <rect x="8" y="8" width="168" height="84" rx="14" fill="#ffffff" stroke="#fde68a" stroke-width="2" />
+                <rect x="184" y="8" width="168" height="84" rx="14" fill="#ffffff" stroke="#fde68a" stroke-width="2" />
+                <rect x="8" y="100" width="168" height="82" rx="14" fill="#ffffff" stroke="#fde68a" stroke-width="2" />
+                <rect x="184" y="100" width="168" height="82" rx="14" fill="#ffffff" stroke="#fde68a" stroke-width="2" />
+
+                <!-- 1: Figure 8 -->
+                <path d="M 30,52 C 50,52 50,24 72,24 C 94,24 90,56 70,56 C 52,56 64,22 98,32 C 115,38 122,48 142,46" fill="none" stroke="#d97706" stroke-width="6" stroke-linecap="round" />
+                <text x="92" y="76" text-anchor="middle" font-size="10" font-weight="800" fill="#0f172a">1. @(IsTr ? "Sekizli (Durdurucu)" : "Figure-8 (Stopper)")</text>
+
+                <!-- 2: Reef Knot -->
+                <path d="M 206,36 L 254,36 C 272,36 272,56 254,56 L 206,56" fill="none" stroke="#0284c7" stroke-width="6" stroke-linecap="round" />
+                <path d="M 330,36 L 282,36 C 264,36 264,56 282,56 L 330,56" fill="none" stroke="#f59e0b" stroke-width="6" stroke-linecap="round" />
+                <text x="268" y="76" text-anchor="middle" font-size="10" font-weight="800" fill="#0f172a">2. @(IsTr ? "Camadan (Birleştirir)" : "Reef Knot (Joins)")</text>
+
+                <!-- 3: Bowline -->
+                <path d="M 92,108 L 92,126 C 108,126 108,142 92,142 C 76,142 76,126 92,126" fill="none" stroke="#0ea5e9" stroke-width="5" />
+                <ellipse cx="92" cy="148" rx="28" ry="11" fill="none" stroke="#0284c7" stroke-width="5" />
+                <text x="92" y="173" text-anchor="middle" font-size="10" font-weight="800" fill="#0f172a">3. @(IsTr ? "İzbarço (Sağlam Kasa)" : "Bowline (Fixed Loop)")</text>
+
+                <!-- 4: Cleat Hitch -->
+                <path d="M 224,132 L 312,132 M 250,132 L 250,150 M 286,132 L 286,150" stroke="#475569" stroke-width="7" stroke-linecap="round" />
+                <path d="M 218,150 C 240,142 246,116 268,132 C 290,148 296,118 314,128" fill="none" stroke="#f43f5e" stroke-width="5" stroke-linecap="round" />
+                <text x="268" y="173" text-anchor="middle" font-size="10" font-weight="800" fill="#0f172a">4. @(IsTr ? "Koçboynuzu (İskele)" : "Cleat Hitch (Dock)")</text>
+            </svg>
+            break;
+
+        case "safety-boom":
+            <!-- Island 4: Deck Safety, Boom Swing Arc & MOB -->
+            <svg viewBox="0 0 360 190" width="100%" height="auto" style="display:block; background:#fff1f2;">
+                <!-- Boat top-down left half -->
+                <rect x="10" y="10" width="166" height="170" rx="16" fill="#ffffff" stroke="#fecdd3" stroke-width="2" />
+                <path d="M 93,30 C 122,55 122,125 112,146 L 74,146 C 64,125 64,55 93,30 Z" fill="#f1f5f9" stroke="#0f172a" stroke-width="2" />
+                <!-- Danger Boom Swing Arc -->
+                <path d="M 52,115 A 55,55 0 0,0 134,115" fill="none" stroke="#f43f5e" stroke-width="5" stroke-dasharray="6 4" />
+                <line x1="93" y1="68" x2="128" y2="120" stroke="#b45309" stroke-width="5" stroke-linecap="round" />
+                <circle cx="93" cy="68" r="5" fill="#0f172a" />
+                <text x="93" y="166" text-anchor="middle" font-size="9.5" font-weight="800" fill="#be123c">⚠️ @(IsTr ? "BUMBA ALANI — EĞİL!" : "BOOM ARC — DUCK!")</text>
+
+                <!-- Right half: 3 Golden Rules -->
+                <rect x="186" y="10" width="164" height="50" rx="12" fill="#ffffff" stroke="#fde68a" stroke-width="2" />
+                <text x="200" y="31" font-size="10.5" font-weight="800" fill="#0f172a">🦺 @(IsTr ? "1. Can Yeleği (PFD)" : "1. Wear PFD")</text>
+                <text x="200" y="47" font-size="8.5" font-weight="600" fill="#475569">@(IsTr ? "İskeleye adım atmadan giy!" : "Put on before boarding!")</text>
+
+                <rect x="186" y="70" width="164" height="50" rx="12" fill="#ffffff" stroke="#bae6fd" stroke-width="2" />
+                <text x="200" y="91" font-size="10.5" font-weight="800" fill="#0f172a">🤝 @(IsTr ? "2. Bir El Tekne İçin" : "2. One Hand for Boat")</text>
+                <text x="200" y="107" font-size="8.5" font-weight="600" fill="#475569">@(IsTr ? "Güvertede daima tutun!" : "Always hold a rail!")</text>
+
+                <rect x="186" y="130" width="164" height="50" rx="12" fill="#ffffff" stroke="#fecdd3" stroke-width="2" />
+                <text x="200" y="151" font-size="10.5" font-weight="800" fill="#be123c">👀 @(IsTr ? "3. MOB İşaretçisi" : "3. MOB Spotter")</text>
+                <text x="200" y="167" font-size="8.5" font-weight="600" fill="#475569">@(IsTr ? "Gözünü asla ayırma!" : "Point & never look away!")</text>
+            </svg>
+            break;
+
+        case "colregs-rules":
+            <!-- Island 5: COLREGs 2-Panel Visual Rulebook -->
+            <svg viewBox="0 0 360 190" width="100%" height="auto" style="display:block; background:#eef2ff;">
+                <!-- Panel 1: Starboard vs Port -->
+                <rect x="8" y="8" width="168" height="174" rx="14" fill="#e0f2fe" stroke="#818cf8" stroke-width="2" />
+                <text x="92" y="26" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1e1b4b">@(IsTr ? "1. SANCAK > İSKELE" : "1. STARBOARD > PORT")</text>
+                <text x="92" y="42" text-anchor="middle" font-size="9" font-weight="700" fill="#0284c7">@(IsTr ? "RÜZGAR ↓" : "WIND ↓")</text>
+                <!-- Port boat (gives way) -->
+                <g transform="translate(52,112) rotate(50)">
+                    <path d="M 0,-18 C 7,-8 7,12 4,16 L -4,16 C -7,12 -7,-8 0,-18 Z" fill="#f43f5e" stroke="#0f172a" stroke-width="1.5" />
+                    <line x1="0" y1="-4" x2="10" y2="12" stroke="#fff" stroke-width="2.5" />
+                </g>
+                <text x="48" y="148" text-anchor="middle" font-size="8.5" font-weight="800" fill="#be123c">❌ @(IsTr ? "YOL VER" : "GIVE WAY")</text>
+                <!-- Starboard boat (stands on) -->
+                <g transform="translate(132,112) rotate(-50)">
+                    <path d="M 0,-18 C 7,-8 7,12 4,16 L -4,16 C -7,12 -7,-8 0,-18 Z" fill="#10b981" stroke="#0f172a" stroke-width="1.5" />
+                    <line x1="0" y1="-4" x2="-10" y2="12" stroke="#fff" stroke-width="2.5" />
+                </g>
+                <text x="132" y="148" text-anchor="middle" font-size="8.5" font-weight="800" fill="#047857">✅ @(IsTr ? "ÖNCELİKLİ" : "STAND ON")</text>
+
+                <!-- Panel 2: Leeward vs Windward -->
+                <rect x="184" y="8" width="168" height="174" rx="14" fill="#e0f2fe" stroke="#818cf8" stroke-width="2" />
+                <text x="268" y="26" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1e1b4b">@(IsTr ? "2. RÜZGAR ALTI > ÜSTÜ" : "2. LEEWARD > WINDWARD")</text>
+                <text x="268" y="42" text-anchor="middle" font-size="9" font-weight="700" fill="#0284c7">@(IsTr ? "RÜZGAR ↓" : "WIND ↓")</text>
+                <!-- Windward boat (top - gives way) -->
+                <g transform="translate(268,78) rotate(90)">
+                    <path d="M 0,-18 C 7,-8 7,12 4,16 L -4,16 C -7,12 -7,-8 0,-18 Z" fill="#f43f5e" stroke="#0f172a" stroke-width="1.5" />
+                    <line x1="0" y1="-4" x2="10" y2="12" stroke="#fff" stroke-width="2.5" />
+                </g>
+                <text x="268" y="104" text-anchor="middle" font-size="8.5" font-weight="800" fill="#be123c">❌ @(IsTr ? "Rüzgar Üstü: Yol Ver" : "Windward: Give Way")</text>
+                <!-- Leeward boat (bottom - stands on) -->
+                <g transform="translate(268,136) rotate(90)">
+                    <path d="M 0,-18 C 7,-8 7,12 4,16 L -4,16 C -7,12 -7,-8 0,-18 Z" fill="#10b981" stroke="#0f172a" stroke-width="1.5" />
+                    <line x1="0" y1="-4" x2="10" y2="12" stroke="#fff" stroke-width="2.5" />
+                </g>
+                <text x="268" y="164" text-anchor="middle" font-size="8.5" font-weight="800" fill="#047857">✅ @(IsTr ? "Rüzgar Altı: Öncelikli" : "Leeward: Stand On")</text>
+            </svg>
+            break;
+
+        case "tack-jibe":
+            <!-- Island 6: Tacking Zig-Zag vs Controlled Jibe -->
+            <svg viewBox="0 0 360 190" width="100%" height="auto" style="display:block; background:#ecfdf5;">
+                <rect x="8" y="8" width="168" height="174" rx="14" fill="#ffffff" stroke="#6ee7b7" stroke-width="2" />
+                <text x="92" y="26" text-anchor="middle" font-size="10" font-weight="800" fill="#047857">🔄 @(IsTr ? "TRAMOLA (ORSA)" : "TACKING (UPWIND)")</text>
+                <text x="92" y="42" text-anchor="middle" font-size="8.5" font-weight="700" fill="#0284c7">@(IsTr ? "Rüzgar ↓ (Zikzak Çıkış)" : "Wind ↓ (Zig-Zag Up)")</text>
+                <!-- Zig zag path -->
+                <polyline points="55,155 128,118 55,82 115,52" fill="none" stroke="#10b981" stroke-width="4" stroke-dasharray="6 4" stroke-linecap="round" />
+                <circle cx="115" cy="52" r="6" fill="#10b981" />
+                <text x="92" y="172" text-anchor="middle" font-size="8.5" font-weight="700" fill="#334155">@(IsTr ? "Burun rüzgardan geçer" : "Bow turns through wind")</text>
+
+                <rect x="184" y="8" width="168" height="174" rx="14" fill="#ffffff" stroke="#fcd34d" stroke-width="2" />
+                <text x="268" y="26" text-anchor="middle" font-size="10" font-weight="800" fill="#b45309">⚡ @(IsTr ? "KAVANÇA (PUPA)" : "JIBING (DOWNWIND)")</text>
+                <text x="268" y="42" text-anchor="middle" font-size="8.5" font-weight="700" fill="#0284c7">@(IsTr ? "Rüzgar ↓ (Bumbaya Dikkat!)" : "Wind ↓ (Watch Boom!)")</text>
+                <path d="M 225,58 Q 268,108 268,125 Q 268,142 310,156" fill="none" stroke="#f59e0b" stroke-width="4" stroke-dasharray="6 4" stroke-linecap="round" />
+                <circle cx="310" cy="156" r="6" fill="#f59e0b" />
+                <text x="268" y="172" text-anchor="middle" font-size="8.5" font-weight="700" fill="#b45309">@(IsTr ? "Kıç geçer • İskotayı topla!" : "Stern passes • Sheet in!")</text>
+            </svg>
+            break;
+
+        case "beaufort-scale":
+            <!-- Island 7: Visual Beaufort Scale & Local Winds -->
+            <svg viewBox="0 0 360 190" width="100%" height="auto" style="display:block; background:#f0f9ff;">
+                <text x="180" y="24" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">⛅ @(IsTr ? "BEAUFORT RÜZGAR ÖLÇEĞİ (KNOT)" : "BEAUFORT WIND SCALE (KNOTS)")</text>
+                <!-- 4 Colored Bars -->
+                <rect x="14" y="38" width="78" height="72" rx="12" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2" />
+                <text x="53" y="58" text-anchor="middle" font-size="10" font-weight="800" fill="#0369a1">0–7 Kn</text>
+                <text x="53" y="76" text-anchor="middle" font-size="16">🪶</text>
+                <text x="53" y="98" text-anchor="middle" font-size="8.5" font-weight="700" fill="#0369a1">@(IsTr ? "Hafif (1-2 Bft)" : "Light (1-2 Bft)")</text>
+
+                <rect x="99" y="38" width="84" height="72" rx="12" fill="#dcfce7" stroke="#10b981" stroke-width="2.5" />
+                <text x="141" y="58" text-anchor="middle" font-size="10" font-weight="800" fill="#047857">8–15 Kn</text>
+                <text x="141" y="76" text-anchor="middle" font-size="16">⛵</text>
+                <text x="141" y="98" text-anchor="middle" font-size="8.5" font-weight="800" fill="#047857">@(IsTr ? "İDEAL! (3-4)" : "IDEAL! (3-4)")</text>
+
+                <rect x="190" y="38" width="78" height="72" rx="12" fill="#fef3c7" stroke="#f59e0b" stroke-width="2" />
+                <text x="229" y="58" text-anchor="middle" font-size="10" font-weight="800" fill="#b45309">16–22 Kn</text>
+                <text x="229" y="76" text-anchor="middle" font-size="16">💨</text>
+                <text x="229" y="98" text-anchor="middle" font-size="8.5" font-weight="800" fill="#b45309">@(IsTr ? "Camadan Vur!" : "Reef Sails!")</text>
+
+                <rect x="275" y="38" width="72" height="72" rx="12" fill="#ffe4e6" stroke="#f43f5e" stroke-width="2" />
+                <text x="311" y="58" text-anchor="middle" font-size="10" font-weight="800" fill="#be123c">25+ Kn</text>
+                <text x="311" y="76" text-anchor="middle" font-size="16">⛈️</text>
+                <text x="311" y="98" text-anchor="middle" font-size="8.5" font-weight="800" fill="#be123c">@(IsTr ? "Limanda Kal!" : "Stay Docked!")</text>
+
+                <!-- Local Winds Strip -->
+                <rect x="14" y="124" width="333" height="54" rx="12" fill="#ffffff" stroke="#bae6fd" stroke-width="1.5" />
+                <text x="180" y="144" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0f172a">
+                    @(IsTr ? "🧭 TÜRKİYE & EGE RÜZGARLARI" : "🧭 WIND READING GOLDEN TIP")
+                </text>
+                <text x="180" y="164" text-anchor="middle" font-size="8.8" font-weight="600" fill="#475569">
+                    @(IsTr ? "Poyraz (KD • Serin)  |  Lodos (GB • Dalgalı)  |  Meltem (Yaz • Keyifli)" : "Dark ruffled water = Incoming Gust!  |  1 Knot ≈ 1.85 km/h")
+                </text>
+            </svg>
+            break;
+
+        default:
+            <!-- Island 8: Night Nav Lights + IALA-A Buoys + 5:1 Anchor Scope -->
+            <svg viewBox="0 0 360 195" width="100%" height="auto" style="display:block; background:#0f172a;">
+                <!-- Night Nav Lights Box -->
+                <rect x="8" y="8" width="166" height="178" rx="14" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+                <text x="91" y="26" text-anchor="middle" font-size="9.5" font-weight="800" fill="#e2e8f0">🌙 @(IsTr ? "GECE FENERLERİ" : "NIGHT LIGHTS")</text>
+                <!-- Boat top-down -->
+                <path d="M 91,48 C 110,70 110,126 102,142 L 80,142 C 72,126 72,70 91,48 Z" fill="#334155" stroke="#94a3b8" stroke-width="1.5" />
+                <!-- Red Port glow -->
+                <circle cx="72" cy="78" r="10" fill="#ef4444" opacity="0.35" />
+                <circle cx="72" cy="78" r="4.5" fill="#ef4444" />
+                <text x="42" y="82" text-anchor="middle" font-size="8.5" font-weight="800" fill="#fca5a5">@(IsTr ? "İSKELE" : "PORT")</text>
+                <!-- Green Stbd glow -->
+                <circle cx="110" cy="78" r="10" fill="#22c55e" opacity="0.35" />
+                <circle cx="110" cy="78" r="4.5" fill="#22c55e" />
+                <text x="142" y="82" text-anchor="middle" font-size="8.5" font-weight="800" fill="#86efac">@(IsTr ? "SANCAK" : "STBD")</text>
+                <!-- White Stern glow -->
+                <circle cx="91" cy="144" r="9" fill="#ffffff" opacity="0.3" />
+                <circle cx="91" cy="144" r="4" fill="#ffffff" />
+                <text x="91" y="168" text-anchor="middle" font-size="8.5" font-weight="800" fill="#f8fafc">⚪ @(IsTr ? "PUPA = BEYAZ" : "STERN = WHITE")</text>
+
+                <!-- 5:1 Anchor Scope Box -->
+                <rect x="184" y="8" width="168" height="178" rx="14" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1.5" />
+                <text x="268" y="26" text-anchor="middle" font-size="9.5" font-weight="800" fill="#bae6fd">⚓ @(IsTr ? "5:1 DEMİR KALOMASI" : "5:1 ANCHOR SCOPE")</text>
+                <!-- Water surface -->
+                <line x1="194" y1="68" x2="342" y2="68" stroke="#38bdf8" stroke-width="2" />
+                <!-- Boat silhouette -->
+                <path d="M 294,68 L 336,68 L 330,56 L 302,56 Z" fill="#ffffff" />
+                <!-- Seabed -->
+                <rect x="194" y="144" width="148" height="22" rx="6" fill="#b45309" opacity="0.7" />
+                <!-- Depth arrow -->
+                <line x1="322" y1="70" x2="322" y2="142" stroke="#fde047" stroke-width="1.5" stroke-dasharray="3 3" />
+                <text x="330" y="112" font-size="9" font-weight="800" fill="#fde047">4m</text>
+                <!-- Anchor Chain 5:1 curve -->
+                <path d="M 296,64 Q 260,136 212,144" fill="none" stroke="#f8fafc" stroke-width="3" stroke-dasharray="5 3" />
+                <text x="212" y="144" font-size="14">⚓</text>
+                <text x="252" y="118" text-anchor="middle" font-size="9.5" font-weight="800" fill="#ffffff">20m (5×)</text>
+                <text x="268" y="179" text-anchor="middle" font-size="8.2" font-weight="700" fill="#bae6fd">@(IsTr ? "Yatay çekiş demiri dibe gömer!" : "Horizontal pull sets the flukes!")</text>
+            </svg>
+            break;
+    }
+</div>
+
+<style>
+    .lesson-diagram-box {
+        border: 2px solid #bae6fd;
+        box-shadow: 0 4px 12px rgba(2, 132, 199, 0.08);
+    }
+</style>
+
+@code {
+    [Parameter] public string DiagramKey { get; set; } = "boat-parts";
+    private bool IsTr => Loc.CurrentLanguage == "tr";
+}

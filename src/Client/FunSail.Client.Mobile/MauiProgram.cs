@@ -19,7 +19,7 @@ public static class MauiProgram
 
 		builder.Services.AddMauiBlazorWebView();
 		builder.Services.AddMudServices();
-		
+
 		// Register App State & Services
 		builder.Services.AddSingleton<ILocalStorageService, MauiPreferencesStorageService>();
 		builder.Services.AddSingleton<UserStateStore>();
@@ -37,4 +37,3 @@ public static class MauiProgram
 		return builder.Build();
 	}
 }
-

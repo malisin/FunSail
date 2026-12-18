@@ -1,4 +1,4 @@
-﻿namespace FunSail.Client.Mobile;
+namespace FunSail.Client.Mobile;
 
 public partial class MainPage : ContentPage
 {

@@ -6,7 +6,7 @@
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<ConfettiBurst Active="@(_currentStep > _currentLesson.Questions.Count && !_isGameOver)" />
+<ConfettiBurst Active="@IsVictory" />
 
 <div class="lesson-view-container pa-4">
     @if (_isGameOver)
@@ -31,32 +31,64 @@
             </div>
         </div>
     }
-    else if (_currentStep == 0)
+    else if (IsSlideStep)
     {
-        <!-- Step 0: Illustrated Lesson Reading Slide -->
+        <!-- Multi-Step Visual SVG Educational Cards (Slides 0..Slides.Count-1) -->
+        var slide = _currentLesson.Slides[_currentStep];
+        var isLastSlide = _currentStep == _currentLesson.Slides.Count - 1;
+
         <div class="lesson-card-holder pa-5 rounded-2xl bg-white shadow-sm">
+            <!-- Top Navigation & Story Progress Bars -->
             <div class="d-flex justify-space-between align-center mb-3">
-                <button class="back-mini-btn" @onclick="ReturnToMap">← @(Loc.CurrentLanguage == "tr" ? "Harita" : "Map")</button>
-                <span class="lesson-step-pill">📚 1 / @(_currentLesson.Questions.Count + 1)</span>
+                <button class="back-mini-btn" @onclick="ReturnToMap">← @(IsTr ? "Harita" : "Map")</button>
+                <div class="d-flex gap-1 align-center">
+                    @for (int s = 0; s < _currentLesson.Slides.Count; s++)
+                    {
+                        <span class="story-bar @(s <= _currentStep ? "filled" : "")"></span>
+                    }
+                </div>
+                <span class="lesson-step-pill">@(_currentStep + 1)/@_currentLesson.Slides.Count</span>
             </div>
 
-            <div class="d-flex align-center gap-3 mb-4">
-                <div class="lesson-emoji-box">@_currentLesson.ContentEmoji</div>
+            <!-- Slide Header -->
+            <div class="d-flex align-center gap-3 mb-3">
+                <div class="lesson-emoji-box">@slide.Emoji</div>
                 <div>
-                    <MudText Typo="Typo.caption" Class="text-primary fw-bold text-transform-uppercase">@_currentLesson.Title</MudText>
-                    <MudText Typo="Typo.h6" Class="fw-bold text-navy font-outfit">@_currentLesson.ContentTitle</MudText>
+                    <MudText Typo="Typo.caption" Class="text-primary fw-bold text-transform-uppercase" Style="font-size: 0.7rem;">@slide.Badge</MudText>
+                    <MudText Typo="Typo.h6" Class="fw-bold text-navy font-outfit" Style="line-height: 1.2;">@slide.Title</MudText>
                 </div>
             </div>
 
-            <hr class="divider mb-4" />
+            <!-- Custom Illustrated SVG Diagram (when present) -->
+            @if (!string.IsNullOrWhiteSpace(slide.DiagramKey))
+            {
+                <LessonDiagram DiagramKey="@slide.DiagramKey" />
+            }
 
+            <!-- Slide Content Body -->
             <div class="lesson-content-body text-secondary mb-4">
-                @((MarkupString)_currentLesson.ContentMarkdown)
+                @((MarkupString)slide.BodyHtml)
             </div>
 
-            @if (!string.IsNullOrWhiteSpace(_currentLesson.KeyTakeaway))
+            <!-- Rookie Mistake vs Captain Move Comparison Card (Slide 3) -->
+            @if (!string.IsNullOrWhiteSpace(slide.RookieMistake) && !string.IsNullOrWhiteSpace(slide.CaptainMove))
             {
-                <div class="golden-note-box pa-3 rounded-xl mb-5 d-flex align-center gap-3">
+                <div class="compare-grid mb-4">
+                    <div class="compare-box mistake pa-3 rounded-xl">
+                        <div class="compare-label mistake-lbl">❌ @(IsTr ? "ACEMİ HATASI" : "ROOKIE MISTAKE")</div>
+                        <div class="compare-text">@slide.RookieMistake</div>
+                    </div>
+                    <div class="compare-box captain pa-3 rounded-xl">
+                        <div class="compare-label captain-lbl">✅ @(IsTr ? "KAPTAN HAREKETİ" : "CAPTAIN MOVE")</div>
+                        <div class="compare-text">@slide.CaptainMove</div>
+                    </div>
+                </div>
+            }
+
+            <!-- Captain's Golden Rule on Final Slide -->
+            @if (isLastSlide && !string.IsNullOrWhiteSpace(_currentLesson.KeyTakeaway))
+            {
+                <div class="golden-note-box pa-3 rounded-xl mb-4 d-flex align-center gap-3">
                     <SaltyMascot Mood="cool" SizePx="46" />
                     <div>
                         <div class="golden-note-title">⭐ @Loc["lesson_takeaway_title"]</div>
@@ -65,23 +97,48 @@
                 </div>
             }
 
-            <button class="fun-btn fun-btn-primary w-full" @onclick="StartQuiz">
-                @Loc["lesson_ready_quiz"]
-            </button>
+            <!-- Slide Stepper Buttons -->
+            <div class="d-flex gap-2">
+                @if (_currentStep > 0)
+                {
+                    <button class="fun-btn fun-btn-light" style="padding: 12px 16px;" @onclick="PrevSlide">
+                        ←
+                    </button>
+                }
+                @if (!isLastSlide)
+                {
+                    <button class="fun-btn fun-btn-primary flex-grow-1" @onclick="NextSlide">
+                        @(IsTr ? "Sonraki Kart →" : "Next Card →")
+                    </button>
+                }
+                else
+                {
+                    <button class="fun-btn fun-btn-success flex-grow-1" @onclick="StartQuiz">
+                        @(IsTr ? $"{_currentLesson.Questions.Count} Soruluk Teste Başla! 🚀" : $"Start {_currentLesson.Questions.Count}-Question Quiz! 🚀")
+                    </button>
+                }
+            </div>
         </div>
     }
-    else if (_currentStep <= _currentLesson.Questions.Count)
+    else if (IsQuizStep)
     {
-        <!-- Steps 1 to N: Interactive Quiz Questions -->
-        var questionIndex = _currentStep - 1;
+        <!-- 5 Interactive Scenario Quiz Questions with Hearts & Combo Streak -->
+        var questionIndex = _currentStep - SlideCount;
         var question = _currentLesson.Questions[questionIndex];
 
         <div class="d-flex flex-column w-full" style="max-width: 420px; margin: 0 auto;">
-            <div class="d-flex justify-space-between align-center mb-4 px-1">
+            <div class="d-flex justify-space-between align-center mb-3 px-1">
                 <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Color="Color.Secondary" OnClick="ReturnToMap" />
 
-                <div class="flex-grow-1 mx-3">
-                    <MudProgressLinear Value="@QuizProgressPercentage" Color="Color.Primary" Style="height: 11px;" Class="rounded-pill" />
+                <div class="flex-grow-1 mx-2">
+                    <div class="d-flex justify-space-between align-center mb-1">
+                        <span class="quiz-counter-lbl">@(IsTr ? $"Soru {questionIndex + 1} / {_currentLesson.Questions.Count}" : $"Question {questionIndex + 1} / {_currentLesson.Questions.Count}")</span>
+                        @if (_comboStreak >= 2)
+                        {
+                            <span class="combo-pill">🔥 @(_comboStreak)x @(IsTr ? "Kombo!" : "Combo!")</span>
+                        }
+                    </div>
+                    <MudProgressLinear Value="@QuizProgressPercentage" Color="Color.Primary" Style="height: 10px;" Class="rounded-pill" />
                 </div>
 
                 <div class="d-flex align-center gap-1">
@@ -112,8 +169,11 @@
     {
         <!-- Victory Celebration Screen -->
         <div class="status-card text-center pa-6 rounded-2xl bg-white shadow-sm mt-6">
-            <div class="d-flex justify-center mb-4">
+            <div class="d-flex justify-center mb-3">
                 <SaltyMascot Mood="excited" SizePx="110" />
+            </div>
+            <div class="mb-2" style="font-size: 1.5rem;">
+                @(_hearts == 3 ? "⭐⭐⭐" : _hearts == 2 ? "⭐⭐" : "⭐")
             </div>
             <MudText Typo="Typo.h4" Class="fw-bold text-navy font-outfit mb-2">@Loc["lesson_victory_title"]</MudText>
             <MudText Typo="Typo.body2" Class="text-secondary mb-5">
@@ -123,13 +183,13 @@
             <div class="stats-grid mb-5 pa-4 rounded-xl">
                 <div class="stat-item">
                     <MudIcon Icon="@Icons.Material.Filled.Stars" Color="Color.Warning" Size="Size.Medium" />
-                    <MudText Typo="Typo.h6" Class="fw-bold font-outfit text-navy">+@(10 + _earnedXp)</MudText>
+                    <MudText Typo="Typo.h6" Class="fw-bold font-outfit text-navy">+@(15 + _earnedXp)</MudText>
                     <MudText Typo="Typo.caption" Class="text-secondary">@Loc["lesson_victory_xp"]</MudText>
                 </div>
                 <div class="stat-item border-l">
                     <MudIcon Icon="@Icons.Material.Filled.LocalFireDepartment" Color="Color.Error" Size="Size.Medium" />
-                    <MudText Typo="Typo.h6" Class="fw-bold font-outfit text-navy">@Loc.Get("layout_days", Math.Max(1, StateStore.Stats.CurrentStreak))</MudText>
-                    <MudText Typo="Typo.caption" Class="text-secondary">@Loc["lesson_victory_streak"]</MudText>
+                    <MudText Typo="Typo.h6" Class="fw-bold font-outfit text-navy">@_correctCount / @_currentLesson.Questions.Count</MudText>
+                    <MudText Typo="Typo.caption" Class="text-secondary">@(IsTr ? "Doğru Cevap" : "Accuracy")</MudText>
                 </div>
             </div>
 
@@ -152,7 +212,7 @@
         align-items: center;
         min-height: 100vh;
         width: 100%;
-        padding-top: calc(16px + env(safe-area-inset-top));
+        padding-top: calc(14px + env(safe-area-inset-top));
         padding-bottom: calc(28px + env(safe-area-inset-bottom));
     }
     .back-mini-btn {
@@ -161,29 +221,39 @@
         border-radius: 99px;
         padding: 4px 12px;
         font-family: 'Outfit', sans-serif;
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         font-weight: 700;
         color: #475569;
         cursor: pointer;
+    }
+    .story-bar {
+        width: 34px;
+        height: 6px;
+        border-radius: 99px;
+        background: #e2e8f0;
+        transition: all 0.25s ease;
+    }
+    .story-bar.filled {
+        background: linear-gradient(90deg, #0ea5e9, #38bdf8);
     }
     .lesson-step-pill {
         background: #e0f2fe;
         color: #0369a1;
         font-family: 'Outfit', sans-serif;
-        font-size: 0.75rem;
+        font-size: 0.74rem;
         font-weight: 800;
-        padding: 4px 10px;
+        padding: 3px 10px;
         border-radius: 99px;
     }
     .lesson-emoji-box {
-        width: 56px;
-        height: 56px;
-        border-radius: 16px;
+        width: 50px;
+        height: 50px;
+        border-radius: 15px;
         background: #e0f2fe;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 2rem;
+        font-size: 1.75rem;
         flex-shrink: 0;
     }
     .lesson-card-holder, .status-card {
@@ -192,30 +262,59 @@
         border: 2px solid #e0f2fe;
         margin: 0 auto;
     }
-    .divider {
-        border: 0;
-        height: 1px;
-        background: #e2e8f0;
-    }
     .lesson-content-body {
-        font-size: 0.94rem;
-        line-height: 1.65;
+        font-size: 0.92rem;
+        line-height: 1.6;
     }
     .lesson-content-body ul {
-        padding-left: 20px;
-        margin-top: 8px;
-        margin-bottom: 8px;
+        padding-left: 18px;
+        margin-top: 6px;
+        margin-bottom: 6px;
     }
     .lesson-content-body li {
-        margin-bottom: 8px;
+        margin-bottom: 7px;
     }
+
+    /* Rookie vs Captain Side-by-Side Comparison */
+    .compare-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    .compare-box {
+        border: 2px solid;
+    }
+    .compare-box.mistake {
+        background: #fff1f2;
+        border-color: #fecdd3;
+    }
+    .compare-box.captain {
+        background: #ecfdf5;
+        border-color: #a7f3d0;
+    }
+    .compare-label {
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+        margin-bottom: 3px;
+    }
+    .mistake-lbl { color: #be123c; }
+    .captain-lbl { color: #047857; }
+    .compare-text {
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: #1e293b;
+        line-height: 1.45;
+    }
+
     .golden-note-box {
         background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
         border: 2px solid #fcd34d;
     }
     .golden-note-title {
         font-family: 'Outfit', sans-serif;
-        font-size: 0.75rem;
+        font-size: 0.73rem;
         font-weight: 800;
         color: #b45309;
         text-transform: uppercase;
@@ -223,10 +322,32 @@
     }
     .golden-note-text {
         font-family: 'Outfit', sans-serif;
-        font-size: 0.85rem;
+        font-size: 0.84rem;
         font-weight: 700;
         color: #78350f;
     }
+
+    .quiz-counter-lbl {
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: #475569;
+    }
+    .combo-pill {
+        background: linear-gradient(90deg, #f97316, #ef4444);
+        color: #ffffff;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.72rem;
+        font-weight: 800;
+        padding: 2px 9px;
+        border-radius: 99px;
+        animation: popCombo 0.25s ease-out;
+    }
+    @@keyframes popCombo {
+        0% { transform: scale(0.75); }
+        100% { transform: scale(1); }
+    }
+
     .heart-beat {
         animation: heartBeatPulse 1.2s infinite alternate ease-in-out;
     }
@@ -259,14 +380,28 @@
     [Parameter] public int NodeIndex { get; set; }
 
     private LessonData _currentLesson = new();
-    private int _currentStep = 0;
+    private int _currentStep = 0; // 0..SlideCount-1 = visual cards, SlideCount..SlideCount+Q-1 = quiz, >= total = victory
     private int _hearts = 3;
     private bool _isGameOver = false;
     private int _earnedXp = 0;
+    private int _correctCount = 0;
+    private int _comboStreak = 0;
 
-    private int QuizProgressPercentage => _currentLesson.Questions.Count > 0
-        ? (int)((double)_currentStep / (_currentLesson.Questions.Count + 1) * 100)
-        : 100;
+    private bool IsTr => Loc.CurrentLanguage == "tr";
+    private int SlideCount => _currentLesson.Slides.Count;
+    private bool IsSlideStep => _currentStep < SlideCount;
+    private bool IsQuizStep => _currentStep >= SlideCount && _currentStep < SlideCount + _currentLesson.Questions.Count;
+    private bool IsVictory => !_isGameOver && _currentStep >= SlideCount + _currentLesson.Questions.Count;
+
+    private int QuizProgressPercentage
+    {
+        get
+        {
+            if (_currentLesson.Questions.Count == 0) return 100;
+            int qStep = Math.Max(0, _currentStep - SlideCount + 1);
+            return (int)((double)qStep / _currentLesson.Questions.Count * 100);
+        }
+    }
 
     protected override void OnInitialized()
     {
@@ -286,21 +421,40 @@
         _currentLesson = (NodeIndex >= 0 && NodeIndex < lessons.Count) ? lessons[NodeIndex] : lessons[0];
     }
 
-    private async Task StartQuiz()
+    private async Task NextSlide()
     {
         await SoundFx.PlayClickAsync();
-        _currentStep = 1;
+        if (_currentStep < SlideCount - 1) _currentStep++;
+    }
+
+    private async Task PrevSlide()
+    {
+        await SoundFx.PlayClickAsync();
+        if (_currentStep > 0) _currentStep--;
+    }
+
+    private async Task StartQuiz()
+    {
+        await SoundFx.PlaySplashAsync();
+        _currentStep = SlideCount;
     }
 
     private async Task OnQuestionAnswered(bool isCorrect)
     {
         if (isCorrect)
         {
-            _earnedXp += 15;
-            Snackbar.Add(Loc["lesson_snackbar_correct"], Severity.Success);
+            _correctCount++;
+            _comboStreak++;
+            int bonus = _comboStreak >= 3 ? 5 : 0;
+            _earnedXp += 15 + bonus;
+            var msg = bonus > 0
+                ? (IsTr ? $"🔥 {_comboStreak}x Kombo! (+{15 + bonus} XP)" : $"🔥 {_comboStreak}x Combo! (+{15 + bonus} XP)")
+                : Loc["lesson_snackbar_correct"];
+            Snackbar.Add(msg, Severity.Success);
         }
         else
         {
+            _comboStreak = 0;
             _hearts--;
             Snackbar.Add(Loc["lesson_snackbar_incorrect"], Severity.Error);
             if (_hearts <= 0)
@@ -311,7 +465,7 @@
         }
 
         _currentStep++;
-        if (_currentStep > _currentLesson.Questions.Count)
+        if (IsVictory)
         {
             await SoundFx.PlayVictoryAsync();
         }
@@ -319,14 +473,14 @@
 
     private void CompleteLessonAndReturn()
     {
-        StateStore.CompleteLesson(NodeIndex, 10 + _earnedXp);
+        StateStore.CompleteLesson(NodeIndex, 15 + _earnedXp);
         Navigation.NavigateTo("/");
     }
 
     private async Task CompleteLessonAndGoSimulator()
     {
         await SoundFx.PlaySplashAsync();
-        StateStore.CompleteLesson(NodeIndex, 10 + _earnedXp);
+        StateStore.CompleteLesson(NodeIndex, 15 + _earnedXp);
         Navigation.NavigateTo($"/simulator/{NodeIndex}");
     }
 
@@ -337,6 +491,8 @@
         _hearts = 3;
         _isGameOver = false;
         _earnedXp = 0;
+        _correctCount = 0;
+        _comboStreak = 0;
     }
 
     private void ReturnToMap()
