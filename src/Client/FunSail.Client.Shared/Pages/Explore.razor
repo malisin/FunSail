@@ -1,0 +1,82 @@
+@page "/explore"
+@layout MainLayout
+@implements IDisposable
+@inject SoundFxService SoundFx
+
+<div class="explore-hub-container">
+    <!-- Segmented Switcher between Marinas & Galley -->
+    <div class="px-4 pt-3 pb-1">
+        <div class="explore-segmented-bar">
+            <button class="seg-btn @(_tab == "marinas" ? "active" : "")" @onclick='() => SwitchTab("marinas")'>
+                ⚓ @Loc["nav_marinas"]
+            </button>
+            <button class="seg-btn @(_tab == "galley" ? "active" : "")" @onclick='() => SwitchTab("galley")'>
+                🍳 @Loc["nav_galley"]
+            </button>
+        </div>
+    </div>
+
+    @if (_tab == "marinas")
+    {
+        <Marinas />
+    }
+    else
+    {
+        <Galley />
+    }
+</div>
+
+<style>
+    .explore-hub-container {
+        width: 100%;
+        max-width: 440px;
+        margin: 0 auto;
+    }
+    .explore-segmented-bar {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        background: #e0f2fe;
+        padding: 5px;
+        border-radius: 16px;
+        border: 1px solid #bae6fd;
+    }
+    .seg-btn {
+        border: none;
+        background: transparent;
+        color: #0369a1;
+        font-family: 'Outfit', sans-serif;
+        font-weight: 700;
+        font-size: 0.9rem;
+        padding: 10px 12px;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .seg-btn.active {
+        background: #ffffff;
+        color: #0f172a;
+        box-shadow: 0 3px 8px rgba(2, 132, 199, 0.16);
+    }
+</style>
+
+@code {
+    private string _tab = "marinas";
+
+    protected override void OnInitialized()
+    {
+        Loc.OnChange += StateHasChanged;
+    }
+
+    private async Task SwitchTab(string tab)
+    {
+        if (_tab == tab) return;
+        await SoundFx.PlayClickAsync();
+        _tab = tab;
+    }
+
+    public void Dispose()
+    {
+        Loc.OnChange -= StateHasChanged;
+    }
+}

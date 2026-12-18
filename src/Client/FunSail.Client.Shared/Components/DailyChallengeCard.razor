@@ -1,0 +1,115 @@
+<div class="daily-challenge-card pa-5 rounded-2xl border border-light shadow-sm text-white position-relative overflow-hidden mb-6">
+    <!-- Glowing background elements -->
+    <div class="glow-bg"></div>
+
+    <div class="d-flex justify-space-between align-center mb-3" style="position: relative; z-index: 2;">
+        <div class="d-flex align-center gap-2">
+            <span class="challenge-badge">@Loc["challenge_badge_title"]</span>
+        </div>
+        <div class="d-flex align-center gap-1 bg-white-opacity px-3 py-1 rounded-full">
+            <MudIcon Icon="@Icons.Material.Filled.Stars" Color="Color.Warning" Size="Size.Small" />
+            <MudText Typo="Typo.caption" Class="fw-bold text-white">+@XpReward XP</MudText>
+        </div>
+    </div>
+
+    <div style="position: relative; z-index: 2;">
+        <MudText Typo="Typo.h6" Class="fw-bold font-outfit mb-1">@ChallengeTitle</MudText>
+        <MudText Typo="Typo.body2" Class="text-white-80 mb-4">@ChallengeDescription</MudText>
+
+        @if (IsCompleted)
+        {
+            <div class="d-flex align-center justify-space-between bg-white-opacity rounded-xl pa-3">
+                <div class="d-flex align-center gap-2">
+                    <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" />
+                    <MudText Typo="Typo.subtitle2" Class="fw-bold text-white">@Loc["challenge_completed"]</MudText>
+                </div>
+                <MudText Typo="Typo.caption" Class="text-white-80">@Loc["challenge_reward_claimed"]</MudText>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex align-center justify-space-between">
+                <MudText Typo="Typo.caption" Class="text-white-80">@Loc["challenge_active_duration"]</MudText>
+                <MudButton Variant="Variant.Filled" 
+                           Color="Color.Warning" 
+                           Size="Size.Medium" 
+                           Class="rounded-xl fw-bold text-navy shadow-sm animate-pulse-btn"
+                           OnClick="OnStartChallenge">
+                    @Loc["challenge_start"]
+                </MudButton>
+            </div>
+        }
+    </div>
+</div>
+
+<style>
+    .daily-challenge-card {
+        background: linear-gradient(135deg, #f43f5e 0%, #f59e0b 100%);
+        border: none;
+        max-width: 420px;
+        margin: 0 auto;
+    }
+    
+    .glow-bg {
+        position: absolute;
+        top: -50px;
+        right: -50px;
+        width: 150px;
+        height: 150px;
+        background: radial-gradient(circle, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0) 70%);
+        border-radius: 50%;
+        pointer-events: none;
+        z-index: 1;
+    }
+    
+    .challenge-badge {
+        font-family: 'Outfit', sans-serif;
+        font-weight: 700;
+        font-size: 0.8rem;
+        background-color: rgba(255, 255, 255, 0.2);
+        padding: 4px 10px;
+        border-radius: 20px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+    
+    .bg-white-opacity {
+        background-color: rgba(255, 255, 255, 0.15);
+        backdrop-filter: blur(5px);
+        -webkit-backdrop-filter: blur(5px);
+    }
+    
+    .text-white-80 {
+        color: rgba(255, 255, 255, 0.85) !important;
+    }
+    
+    .text-navy {
+        color: #0f172a !important;
+    }
+    
+    .fw-bold { font-weight: 700; }
+    
+    .animate-pulse-btn {
+        animation: pulseButton 2s infinite;
+    }
+    
+    @@keyframes pulseButton {
+        0% {
+            box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.5);
+        }
+        70% {
+            box-shadow: 0 0 0 10px rgba(245, 158, 11, 0);
+        }
+        100% {
+            box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+        }
+    }
+</style>
+
+@code {
+    [Parameter] public string ChallengeTitle { get; set; } = "Salty's Morning Riddle";
+    [Parameter] public string ChallengeDescription { get; set; } = "What wind direction is it when the wind blows right onto the back of your sailboat?";
+    [Parameter] public int XpReward { get; set; } = 20;
+    [Parameter] public bool IsCompleted { get; set; }
+    [Parameter] public EventCallback OnStartChallenge { get; set; }
+}

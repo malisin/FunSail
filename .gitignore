@@ -1,0 +1,28 @@
+# .NET / Visual Studio / MAUI build artifacts
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.bak
+
+# macOS / Windows OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Android / iOS signing keys & secrets (NEVER commit secrets!)
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+*.cer
+appsettings.Local.json
+
+# Packages & caches
+packages/
+*.nupkg
+*.snupkg
+TestResults/

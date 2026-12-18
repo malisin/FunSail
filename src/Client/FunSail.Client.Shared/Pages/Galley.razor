@@ -1,0 +1,536 @@
+@page "/galley"
+@layout MainLayout
+@implements IDisposable
+@inject GalleyService GalleyService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JSRuntime
+
+<div class="galley-page-container px-4 py-4">
+    <!-- Screen Header -->
+    <div class="d-flex align-center gap-3 py-4 mb-4 mud-theme-primary rounded-xl px-4 text-white shadow-sm w-full">
+        <span style="font-size: 2.5rem;">🍳</span>
+        <div>
+            <h1 class="header-title font-outfit fw-bold m-0">@Loc["galley_title"]</h1>
+            <p class="header-subtitle m-0">@Loc["galley_subtitle"]</p>
+        </div>
+    </div>
+
+    <!-- Day Selector Capsules -->
+    <div class="day-tabs-container mb-4 overflow-x-auto d-flex gap-2 py-1" style="scrollbar-width: none; -ms-overflow-style: none;">
+        @for (int i = 1; i <= 5; i++)
+        {
+            var dayNum = i;
+            var isSelected = _selectedDay == dayNum;
+            var emoji = GetDayEmoji(dayNum);
+            <button class="day-tab-capsule @(isSelected ? "active" : "")" @onclick="() => SelectDay(dayNum)">
+                <span class="day-tab-emoji">@emoji</span>
+                <span class="day-tab-text">@Loc.Get("galley_day_label", dayNum)</span>
+            </button>
+        }
+    </div>
+
+    <!-- Selected Day Info Header -->
+    @if (_currentMenu != null)
+    {
+        <div class="day-info-card bg-white border border-light rounded-2xl pa-4 shadow-sm mb-4">
+            <h2 class="day-menu-name text-navy font-outfit fw-bold m-0">@_currentMenu.GetMenuName(Loc.CurrentLanguage)</h2>
+            <div class="d-flex align-center gap-2 mt-2">
+                <span class="focus-badge">@Loc["galley_focus"]</span>
+                <span class="focus-text text-secondary">@_currentMenu.GetFocus(Loc.CurrentLanguage)</span>
+            </div>
+        </div>
+
+        <!-- Prep Progress Bar -->
+        <div class="day-progress-wrapper bg-white border border-light rounded-2xl pa-4 shadow-sm mb-4">
+            <div class="d-flex justify-space-between align-center mb-2">
+                <span class="progress-title fw-bold text-navy">🍲 @(Loc.CurrentLanguage == "tr" ? "Hazırlık İlerlemesi" : "Prep Progress")</span>
+                <span class="progress-ratio fw-bold text-primary">@DayProgress.Checked / @DayProgress.Total</span>
+            </div>
+            <div class="progress-bar-bg">
+                <div class="progress-bar-fill" style="width: @(DayProgress.Percent)%;"></div>
+            </div>
+        </div>
+
+        <!-- Sea Safety Tip Card -->
+        <div class="safety-tip-card shadow-sm">
+            <span class="safety-tip-icon">💡</span>
+            <div class="safety-tip-content">
+                <h3 class="safety-tip-title m-0">@Loc["galley_safety_tip_title"]</h3>
+                <p class="safety-tip-text m-0">@_currentMenu.GetGalleyTip(Loc.CurrentLanguage)</p>
+            </div>
+        </div>
+    }
+
+    <!-- Meal Cards List -->
+    <div class="meal-section pb-16">
+        @foreach (var mealData in _meals)
+        {
+            var mealType = mealData.Type;
+            var meal = mealData.Meal;
+            var mealTitle = meal.GetTitle(Loc.CurrentLanguage);
+            var mealLabel = Loc[$"galley_{mealType}"];
+            var isExpanded = IsMealExpanded(mealType);
+            var ingredients = meal.GetIngredients(Loc.CurrentLanguage);
+            var instruction = meal.GetInstruction(Loc.CurrentLanguage);
+            var mealEmoji = GetMealEmoji(mealType);
+
+            <div class="meal-card bg-white border border-light rounded-2xl shadow-sm mb-4 overflow-hidden">
+                <!-- Card Header (Always Visible) -->
+                <div class="meal-card-header d-flex justify-space-between align-center pa-4 cursor-pointer select-none" @onclick="() => ToggleMealExpand(mealType)">
+                    <div class="d-flex align-center gap-3">
+                        <span class="meal-emoji-badge">@mealEmoji</span>
+                        <div>
+                            <span class="meal-label">@mealLabel</span>
+                            <h4 class="meal-title text-navy font-outfit fw-bold">@mealTitle</h4>
+                        </div>
+                    </div>
+                    <div class="d-flex align-center gap-2">
+                        <button class="icon-utility-btn" @onclick:stopPropagation @onclick="() => CopyIngredientsToClipboard(meal, mealLabel)">
+                            <MudIcon Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" Style="color: #64748b;" />
+                        </button>
+                        <MudIcon Icon="@(isExpanded ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Class="text-secondary" />
+                    </div>
+                </div>
+
+                <!-- Expandable Content Section -->
+                @if (isExpanded)
+                {
+                    <div class="meal-card-body border-t border-light pa-4">
+                        <!-- Ingredients List -->
+                        <div class="ingredients-section mb-4">
+                            <span class="section-subtitle mb-2">🛒 @Loc["galley_ingredients"]</span>
+                            <div class="ingredients-list">
+                                @for (int idx = 0; idx < ingredients.Count; idx++)
+                                {
+                                    var ingIdx = idx;
+                                    var ingText = ingredients[ingIdx];
+                                    var ingKey = GetIngredientKey(_selectedDay, mealType, ingIdx);
+                                    var isChecked = IsChecked(ingKey);
+
+                                    <div class="ingredient-row" @onclick="() => ToggleIngredient(ingKey)">
+                                        <div class="ingredient-checkbox @(isChecked ? "checked" : "")">
+                                            @if (isChecked)
+                                            {
+                                                <span class="check-mark">✓</span>
+                                            }
+                                        </div>
+                                        <span class="ingredient-text @(isChecked ? "checked" : "")">@ingText</span>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+
+                        <!-- Preparation Steps -->
+                        <div class="instruction-section">
+                            <span class="section-subtitle mb-2">👩‍🍳 @Loc["galley_recipe"]</span>
+                            <p class="recipe-text pa-3 rounded-xl border border-light bg-slate-50 text-secondary">
+                                @instruction
+                            </p>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<style>
+    .galley-page-container {
+        max-width: 420px;
+        margin: 0 auto;
+        font-family: 'Outfit', sans-serif;
+    }
+
+    .w-full { width: 100%; }
+    .text-navy { color: #0F172A !important; }
+    .text-secondary { color: #475569 !important; }
+    .border-light { border-color: #f1f5f9; }
+    .m-0 { margin: 0; }
+    .fw-bold { font-weight: 700; }
+    
+    /* Header design adjustments */
+    .header-title {
+        font-size: 1.25rem;
+    }
+    .header-subtitle {
+        font-size: 0.8rem;
+        opacity: 0.9;
+    }
+
+    /* Day capsules */
+    .day-tabs-container::-webkit-scrollbar {
+        display: none; /* Hide scrollbar for Chrome/Safari */
+    }
+    .day-tab-capsule {
+        border: 1px solid #e2e8f0;
+        background-color: #ffffff;
+        color: #64748b;
+        padding: 8px 16px;
+        border-radius: 20px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: all 0.2s ease-in-out;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    .day-tab-capsule:hover {
+        background-color: #f8fafc;
+        border-color: #cbd5e1;
+    }
+    .day-tab-capsule.active {
+        background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+        color: white;
+        border-color: #0ea5e9;
+        box-shadow: 0 4px 10px rgba(14, 165, 233, 0.25);
+    }
+    .day-tab-emoji {
+        font-size: 1.2rem;
+    }
+    .day-tab-text {
+        font-size: 0.85rem;
+        font-weight: 700;
+    }
+
+    /* Day Info Card */
+    .day-menu-name {
+        font-size: 1.15rem;
+    }
+    .focus-badge {
+        background-color: #e0f2fe;
+        color: #0369a1;
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        padding: 2px 8px;
+        border-radius: 6px;
+        letter-spacing: 0.05em;
+    }
+    .focus-text {
+        font-size: 0.85rem;
+    }
+
+    /* Prep Progress Bar */
+    .progress-bar-bg {
+        width: 100%;
+        height: 10px;
+        background-color: #f1f5f9;
+        border-radius: 5px;
+        overflow: hidden;
+    }
+    .progress-bar-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+        border-radius: 5px;
+        transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .progress-ratio {
+        font-size: 0.9rem;
+    }
+    .progress-title {
+        font-size: 0.9rem;
+    }
+
+    /* Safety Tip Card */
+    .safety-tip-card {
+        background: #fffbeb;
+        border: 1px solid #fef3c7;
+        border-left: 4px solid #f59e0b;
+        border-radius: 16px;
+        padding: 16px;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: start;
+        gap: 12px;
+    }
+    .safety-tip-icon {
+        font-size: 1.5rem;
+        line-height: 1;
+    }
+    .safety-tip-content {
+        flex: 1;
+    }
+    .safety-tip-title {
+        font-weight: 700;
+        color: #b45309;
+        font-size: 0.85rem;
+        margin-bottom: 2px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+    .safety-tip-text {
+        color: #78350f;
+        font-size: 0.85rem;
+        line-height: 1.5;
+    }
+
+    /* Meal Card styling */
+    .meal-card {
+        border: 1px solid #e2e8f0;
+        transition: border-color 0.2s ease;
+    }
+    .meal-card:hover {
+        border-color: #cbd5e1;
+    }
+    .meal-emoji-badge {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        font-size: 1.4rem;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+    }
+    .meal-label {
+        display: block;
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        font-weight: 700;
+        color: #64748b;
+        letter-spacing: 0.05em;
+        margin-bottom: 2px;
+    }
+    .meal-title {
+        font-size: 0.95rem;
+        margin: 0;
+    }
+    .icon-utility-btn {
+        border: none;
+        background: transparent;
+        padding: 6px;
+        border-radius: 8px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+    }
+    .icon-utility-btn:hover {
+        background-color: #f1f5f9;
+    }
+
+    /* Card Expandable Body */
+    .meal-card-body {
+        background-color: #fafbfb;
+    }
+    .section-subtitle {
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: #475569;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        display: block;
+    }
+    .recipe-text {
+        font-size: 0.85rem;
+        line-height: 1.6;
+        margin: 0;
+    }
+
+    /* Custom check lists */
+    .ingredient-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 12px;
+        border-radius: 12px;
+        background-color: #ffffff;
+        transition: all 0.2s ease;
+        cursor: pointer;
+        margin-bottom: 6px;
+        border: 1px solid #e2e8f0;
+    }
+    .ingredient-row:hover {
+        background-color: #f8fafc;
+        border-color: #cbd5e1;
+    }
+    .ingredient-checkbox {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        border: 2px solid #cbd5e1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+        background-color: white;
+        flex-shrink: 0;
+    }
+    .ingredient-checkbox.checked {
+        background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+        border-color: #0ea5e9;
+    }
+    .check-mark {
+        font-size: 11px;
+        font-weight: 900;
+        color: white;
+    }
+    .ingredient-text {
+        font-size: 0.85rem;
+        color: #334155;
+        transition: all 0.2s ease;
+        user-select: none;
+    }
+    .ingredient-text.checked {
+        text-decoration: line-through;
+        color: #94a3b8;
+        opacity: 0.7;
+    }
+</style>
+
+@code {
+    [Inject] private UserStateStore StateStore { get; set; } = default!;
+
+    private int _selectedDay = 1;
+    private DailyMenu? _currentMenu;
+    private List<(string Type, MealItem Meal)> _meals = new();
+    private HashSet<string> _expandedMeals = new() { "breakfast", "lunch", "dinner", "snack" };
+
+    protected override void OnInitialized()
+    {
+        Loc.OnChange += OnLanguageChanged;
+        UpdateMeals();
+    }
+
+    private void OnLanguageChanged()
+    {
+        UpdateMeals();
+        StateHasChanged();
+    }
+
+    private void UpdateMeals()
+    {
+        _meals.Clear();
+        _currentMenu = GalleyService.GetMenuByDay(_selectedDay);
+        if (_currentMenu != null)
+        {
+            _meals.Add(("breakfast", _currentMenu.Breakfast));
+            _meals.Add(("lunch", _currentMenu.Lunch));
+            _meals.Add(("dinner", _currentMenu.Dinner));
+            _meals.Add(("snack", _currentMenu.Snack));
+        }
+    }
+
+    private void SelectDay(int day)
+    {
+        _selectedDay = day;
+        UpdateMeals();
+    }
+
+    private void ToggleMealExpand(string mealType)
+    {
+        if (_expandedMeals.Contains(mealType))
+        {
+            _expandedMeals.Remove(mealType);
+        }
+        else
+        {
+            _expandedMeals.Add(mealType);
+        }
+    }
+
+    private bool IsMealExpanded(string mealType) => _expandedMeals.Contains(mealType);
+
+    private string GetIngredientKey(int day, string mealType, int ingredientIndex)
+    {
+        return $"day_{day}_{mealType}_{ingredientIndex}";
+    }
+
+    private bool IsChecked(string key) => StateStore.IsGalleyIngredientChecked(key);
+
+    private void ToggleIngredient(string key)
+    {
+        StateStore.ToggleGalleyIngredient(key);
+    }
+
+    private (int Checked, int Total, int Percent) DayProgress
+    {
+        get
+        {
+            int checkedCount = 0;
+            int totalCount = 0;
+            int percentage = 0;
+
+            if (_currentMenu == null) return (0, 0, 0);
+
+            var lang = Loc.CurrentLanguage;
+            var mealsToCheck = new[] 
+            { 
+                ("breakfast", _currentMenu.Breakfast), 
+                ("lunch", _currentMenu.Lunch), 
+                ("dinner", _currentMenu.Dinner), 
+                ("snack", _currentMenu.Snack) 
+            };
+
+            foreach (var (type, meal) in mealsToCheck)
+            {
+                var ingredients = meal.GetIngredients(lang);
+                totalCount += ingredients.Count;
+                for (int i = 0; i < ingredients.Count; i++)
+                {
+                    if (IsChecked(GetIngredientKey(_selectedDay, type, i)))
+                    {
+                        checkedCount++;
+                    }
+                }
+            }
+
+            if (totalCount > 0)
+            {
+                percentage = (int)((double)checkedCount / totalCount * 100);
+            }
+
+            return (checkedCount, totalCount, percentage);
+        }
+    }
+
+    private async Task CopyIngredientsToClipboard(MealItem meal, string mealLabel)
+    {
+        try
+        {
+            var lang = Loc.CurrentLanguage;
+            var ingredients = meal.GetIngredients(lang);
+            var text = $"{meal.GetTitle(lang)} {Loc["galley_ingredients"]}:\n" + string.Join("\n", ingredients.Select(i => $"- {i}"));
+            await JSRuntime.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            Snackbar.Add($"{mealLabel}: {Loc["marinas_copied"]}", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Copy failed: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private string GetDayEmoji(int day)
+    {
+        return day switch
+        {
+            1 => "🌊",
+            2 => "🍳",
+            3 => "💨",
+            4 => "🎣",
+            5 => "🥫",
+            _ => "🍲"
+        };
+    }
+
+    private string GetMealEmoji(string mealType)
+    {
+        return mealType.ToLowerInvariant() switch
+        {
+            "breakfast" => "🍳",
+            "lunch" => "🥪",
+            "dinner" => "🍲",
+            "snack" => "🍎",
+            _ => "🍽️"
+        };
+    }
+
+    public void Dispose()
+    {
+        Loc.OnChange -= OnLanguageChanged;
+    }
+}

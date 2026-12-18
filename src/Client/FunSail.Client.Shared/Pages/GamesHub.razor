@@ -1,0 +1,998 @@
+@page "/games"
+@layout MainLayout
+@implements IDisposable
+@inject UserStateStore StateStore
+@inject SoundFxService SoundFx
+@inject ISnackbar Snackbar
+
+<ConfettiBurst Active="@_showConfetti" />
+
+<div class="games-page-container px-4 py-4">
+    @if (_activeGame == GameMode.Hub)
+    {
+        <!-- Playful Arcade Header -->
+        <div class="arcade-hero-banner rounded-2xl pa-5 text-white mb-5 shadow-md position-relative overflow-hidden">
+            <div class="hero-wave-bg"></div>
+            <div class="d-flex align-center gap-3 position-relative" style="z-index: 2;">
+                <SaltyMascot Mood="excited" SizePx="74" />
+                <div>
+                    <span class="arcade-pill">@(IsTr ? "OYNA & ÖĞREN" : "PLAY & LEARN")</span>
+                    <MudText Typo="Typo.h5" Class="fw-bold font-outfit mt-1">@Loc["games_title"]</MudText>
+                    <MudText Typo="Typo.caption" Style="opacity: 0.92;">@Loc["games_subtitle"]</MudText>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4 Mini-Game Cards Grid -->
+        <div class="d-flex flex-column gap-4 pb-16">
+            <!-- Game 1: Boat Anatomy Tap Hunt -->
+            <div class="game-launcher-card card-sky pa-4 rounded-2xl shadow-sm" @onclick="StartAnatomyGame">
+                <div class="d-flex align-center gap-3">
+                    <div class="game-icon-box bg-sky">⛵</div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-center justify-space-between">
+                            <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">
+                                @(IsTr ? "Tekne Parçaları Avı" : "Boat Anatomy Hunt")
+                            </MudText>
+                            <span class="best-score-chip">🏆 @Loc.Get("games_best_score", StateStore.GetMiniGameHighScore("anatomy"))</span>
+                        </div>
+                        <MudText Typo="Typo.caption" Class="text-secondary d-block mt-1">
+                            @(IsTr ? "İnteraktif yelkenli üzerinde direk, bumba, salma ve dümeni bul, kombo yap!" : "Tap mast, boom, keel, and rudder on an interactive sailboat for combos!")
+                        </MudText>
+                        <div class="d-flex align-center justify-space-between mt-3">
+                            <span class="xp-tag">+25 XP</span>
+                            <span class="play-cta-pill">@Loc["games_play_btn"]</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Game 2: COLREGs Right of Way Reflex -->
+            <div class="game-launcher-card card-purple pa-4 rounded-2xl shadow-sm" @onclick="StartColregsGame">
+                <div class="d-flex align-center gap-3">
+                    <div class="game-icon-box bg-purple">🧭</div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-center justify-space-between">
+                            <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">
+                                @(IsTr ? "Geçiş Üstünlüğü Refleksi" : "Right-of-Way Reflex")
+                            </MudText>
+                            <span class="best-score-chip">🏆 @Loc.Get("games_best_score", StateStore.GetMiniGameHighScore("colregs"))</span>
+                        </div>
+                        <MudText Typo="Typo.caption" Class="text-secondary d-block mt-1">
+                            @(IsTr ? "Denizde iki tekne karşılaşıyor! Saniyeler içinde karar ver: Yol mu ver, rotanı mı koru?" : "Two boats meet at sea! Decide fast: Stand On or Give Way?")
+                        </MudText>
+                        <div class="d-flex align-center justify-space-between mt-3">
+                            <span class="xp-tag">+30 XP</span>
+                            <span class="play-cta-pill purple">@Loc["games_play_btn"]</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Game 3: Knot Studio -->
+            <div class="game-launcher-card card-amber pa-4 rounded-2xl shadow-sm" @onclick="StartKnotStudio">
+                <div class="d-flex align-center gap-3">
+                    <div class="game-icon-box bg-amber">🪢</div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-center justify-space-between">
+                            <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">
+                                @(IsTr ? "Düğüm Atölyesi & Testi" : "Knot Studio & Challenge")
+                            </MudText>
+                            <span class="best-score-chip">🏆 @Loc.Get("games_best_score", StateStore.GetMiniGameHighScore("knots"))</span>
+                        </div>
+                        <MudText Typo="Typo.caption" Class="text-secondary d-block mt-1">
+                            @(IsTr ? "Sekizli, Camadan, İzbarço, Kazık ve Koçboynuzu bağlarını adım adım öğren ve test et!" : "Master Figure-8, Reef, Bowline, Clove & Cleat Hitch step-by-step!")
+                        </MudText>
+                        <div class="d-flex align-center justify-space-between mt-3">
+                            <span class="xp-tag">+25 XP</span>
+                            <span class="play-cta-pill amber">@Loc["games_play_btn"]</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Game 4: Wind Trim Sandbox & Challenge -->
+            <div class="game-launcher-card card-emerald pa-4 rounded-2xl shadow-sm" @onclick="StartWindTrainer">
+                <div class="d-flex align-center gap-3">
+                    <div class="game-icon-box bg-emerald">🌬️</div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-center justify-space-between">
+                            <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">
+                                @(IsTr ? "Rüzgar & Yelken Trim Ustası" : "Wind & Sail Trim Master")
+                            </MudText>
+                            <span class="best-score-chip">🏆 @Loc.Get("games_best_score", StateStore.GetMiniGameHighScore("wind"))</span>
+                        </div>
+                        <MudText Typo="Typo.caption" Class="text-secondary d-block mt-1">
+                            @(IsTr ? "Salty'nin istediği seyir yönünde (Orsa, Apaz, Pupa) yelkeni tam hız noktasına ayarla!" : "Trim the sail into the green groove for Salty's target Points of Sail!")
+                        </MudText>
+                        <div class="d-flex align-center justify-space-between mt-3">
+                            <span class="xp-tag">+20 XP</span>
+                            <span class="play-cta-pill emerald">@Loc["games_play_btn"]</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else if (_activeGame == GameMode.Anatomy)
+    {
+        <!-- ==================== GAME 1: BOAT ANATOMY TAP HUNT ==================== -->
+        <div class="mini-game-shell pb-16">
+            <div class="d-flex justify-space-between align-center mb-3">
+                <button class="back-pill-btn" @onclick="ReturnToHub">← @Loc["games_back_hub"]</button>
+                <div class="d-flex align-center gap-2">
+                    <span class="score-pill">⭐ @_anatomyScore</span>
+                    <span class="round-pill">@Math.Min(_anatomyRound + 1, _anatomyTargets.Count)/@_anatomyTargets.Count</span>
+                </div>
+            </div>
+
+            @if (_anatomyFinished)
+            {
+                <div class="result-card bg-white rounded-2xl pa-6 text-center shadow-sm">
+                    <SaltyMascot Mood="excited" SizePx="96" />
+                    <MudText Typo="Typo.h5" Class="fw-bold text-navy font-outfit mt-3">
+                        @(IsTr ? "Tekne Uzmanı Oldun!" : "Boat Anatomy Ace!")
+                    </MudText>
+                    <MudText Typo="Typo.body2" Class="text-secondary mt-1 mb-4">
+                        @(IsTr ? $"Skorun: {_anatomyScore} puan! +25 Düğüm XP kazandın." : $"Score: {_anatomyScore} pts! You earned +25 Knots XP.")
+                    </MudText>
+                    <div class="d-flex gap-3">
+                        <button class="fun-btn fun-btn-primary flex-grow-1" @onclick="StartAnatomyGame">@(IsTr ? "Tekrar Oyna 🔄" : "Play Again 🔄")</button>
+                        <button class="fun-btn fun-btn-light flex-grow-1" @onclick="ReturnToHub">@Loc["games_back_hub"]</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                var target = _anatomyTargets[_anatomyRound];
+                <div class="prompt-banner bg-white rounded-2xl pa-4 shadow-sm mb-3 d-flex align-center gap-3">
+                    <SaltyMascot Mood="@(_anatomyLastWrong ? "thinking" : "happy")" SizePx="52" />
+                    <div>
+                        <MudText Typo="Typo.caption" Class="text-primary fw-bold uppercase">@(IsTr ? "TEKNEDE ŞUNU BUL VE DOKUN:" : "TAP THIS PART ON THE BOAT:")</MudText>
+                        <MudText Typo="Typo.h6" Class="fw-bold text-navy font-outfit">@(IsTr ? target.NameTr : target.NameEn)</MudText>
+                        <MudText Typo="Typo.caption" Class="text-secondary">@(IsTr ? target.HintTr : target.HintEn)</MudText>
+                    </div>
+                </div>
+
+                <!-- Interactive Sailboat SVG Diagram -->
+                <div class="boat-svg-card rounded-2xl shadow-sm overflow-hidden mb-3">
+                    <svg viewBox="0 0 360 280" width="100%" height="auto" style="display:block;">
+                        <defs>
+                            <linearGradient id="skyBg" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#bae6fd" />
+                                <stop offset="100%" stop-color="#e0f2fe" />
+                            </linearGradient>
+                            <linearGradient id="seaBg" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#0284c7" />
+                                <stop offset="100%" stop-color="#0369a1" />
+                            </linearGradient>
+                        </defs>
+                        <!-- Sky & Sun -->
+                        <rect width="360" height="195" fill="url(#skyBg)" />
+                        <circle cx="310" cy="42" r="22" fill="#fde047" opacity="0.9" />
+                        <!-- Water -->
+                        <rect y="190" width="360" height="90" fill="url(#seaBg)" />
+                        <path d="M 0,192 Q 30,184 60,192 T 120,192 T 180,192 T 240,192 T 300,192 T 360,192" fill="none" stroke="#7dd3fc" stroke-width="3" />
+
+                        <!-- KEEL (Underwater fin) -->
+                        <g class="svg-hotspot @GetHotspotClass("keel")" @onclick='() => OnAnatomyPartClicked("keel")'>
+                            <path d="M 162,216 L 195,216 L 185,262 L 155,256 Z" fill="#1e293b" stroke="#ffffff" stroke-width="2" />
+                            <circle cx="174" cy="238" r="10" class="hotspot-dot" />
+                        </g>
+
+                        <!-- RUDDER (Underwater steering blade at stern/left) -->
+                        <g class="svg-hotspot @GetHotspotClass("rudder")" @onclick='() => OnAnatomyPartClicked("rudder")'>
+                            <path d="M 80,206 L 94,206 L 90,250 L 74,244 Z" fill="#f43f5e" stroke="#ffffff" stroke-width="2" />
+                            <circle cx="84" cy="228" r="10" class="hotspot-dot" />
+                        </g>
+
+                        <!-- HULL (Main body) -->
+                        <g class="svg-hotspot @GetHotspotClass("hull")" @onclick='() => OnAnatomyPartClicked("hull")'>
+                            <path d="M 68,178 L 292,172 C 276,208 242,220 180,220 C 118,220 84,210 68,178 Z" fill="#ffffff" stroke="#0f172a" stroke-width="3" />
+                            <path d="M 76,188 L 284,183" stroke="#0ea5e9" stroke-width="4" />
+                            <circle cx="180" cy="200" r="10" class="hotspot-dot" />
+                        </g>
+
+                        <!-- BOW (Front tip) -->
+                        <g class="svg-hotspot @GetHotspotClass("bow")" @onclick='() => OnAnatomyPartClicked("bow")'>
+                            <circle cx="290" cy="174" r="16" fill="rgba(245, 158, 11, 0.25)" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="4 3" />
+                            <circle cx="290" cy="174" r="8" class="hotspot-dot" />
+                        </g>
+
+                        <!-- MAINSAIL (Large rear triangle) -->
+                        <g class="svg-hotspot @GetHotspotClass("mainsail")" @onclick='() => OnAnatomyPartClicked("mainsail")'>
+                            <path d="M 178,30 L 178,154 L 84,154 Q 124,90 178,30 Z" fill="#ffffff" stroke="#0284c7" stroke-width="2.5" />
+                            <circle cx="144" cy="112" r="10" class="hotspot-dot" />
+                        </g>
+
+                        <!-- JIB (Front triangle sail) -->
+                        <g class="svg-hotspot @GetHotspotClass("jib")" @onclick='() => OnAnatomyPartClicked("jib")'>
+                            <path d="M 186,38 L 282,162 L 186,158 Z" fill="#fef3c7" stroke="#f59e0b" stroke-width="2.5" />
+                            <circle cx="222" cy="126" r="10" class="hotspot-dot" />
+                        </g>
+
+                        <!-- MAST (Tall vertical pole) -->
+                        <g class="svg-hotspot @GetHotspotClass("mast")" @onclick='() => OnAnatomyPartClicked("mast")'>
+                            <rect x="177" y="22" width="8" height="156" rx="3" fill="#475569" stroke="#0f172a" stroke-width="1.5" />
+                            <path d="M 181,22 L 198,28 L 181,34 Z" fill="#f43f5e" />
+                            <circle cx="181" cy="65" r="10" class="hotspot-dot" />
+                        </g>
+
+                        <!-- BOOM (Horizontal pole under mainsail) -->
+                        <g class="svg-hotspot @GetHotspotClass("boom")" @onclick='() => OnAnatomyPartClicked("boom")'>
+                            <rect x="80" y="153" width="102" height="9" rx="4" fill="#b45309" stroke="#451a03" stroke-width="1.5" />
+                            <circle cx="128" cy="157" r="10" class="hotspot-dot" />
+                        </g>
+                    </svg>
+                </div>
+
+                @if (!string.IsNullOrEmpty(_anatomyFeedback))
+                {
+                    <div class="feedback-pill @(_anatomyLastWrong ? "wrong" : "right") pa-3 rounded-xl text-center fw-bold">
+                        @_anatomyFeedback
+                    </div>
+                }
+            }
+        </div>
+    }
+    else if (_activeGame == GameMode.Colregs)
+    {
+        <!-- ==================== GAME 2: COLREGS RIGHT-OF-WAY REFLEX ==================== -->
+        <div class="mini-game-shell pb-16">
+            <div class="d-flex justify-space-between align-center mb-3">
+                <button class="back-pill-btn" @onclick="ReturnToHub">← @Loc["games_back_hub"]</button>
+                <div class="d-flex align-center gap-2">
+                    <span class="score-pill">⭐ @_colregsScore</span>
+                    <span class="round-pill">@Math.Min(_colregsIndex + 1, _colregsScenarios.Count)/@_colregsScenarios.Count</span>
+                </div>
+            </div>
+
+            @if (_colregsFinished)
+            {
+                <div class="result-card bg-white rounded-2xl pa-6 text-center shadow-sm">
+                    <SaltyMascot Mood="cool" SizePx="96" />
+                    <MudText Typo="Typo.h5" Class="fw-bold text-navy font-outfit mt-3">
+                        @(IsTr ? "Deniz Trafiği Ustası!" : "COLREGs Navigator!")
+                    </MudText>
+                    <MudText Typo="Typo.body2" Class="text-secondary mt-1 mb-4">
+                        @(IsTr ? $"Skorun: {_colregsScore} / {_colregsScenarios.Count * 20} puan! (+30 XP)" : $"Score: {_colregsScore} / {_colregsScenarios.Count * 20} pts! (+30 XP)")
+                    </MudText>
+                    <div class="d-flex gap-3">
+                        <button class="fun-btn fun-btn-primary flex-grow-1" @onclick="StartColregsGame">@(IsTr ? "Tekrar Oyna 🔄" : "Play Again 🔄")</button>
+                        <button class="fun-btn fun-btn-light flex-grow-1" @onclick="ReturnToHub">@Loc["games_back_hub"]</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                var sc = _colregsScenarios[_colregsIndex];
+                <div class="bg-white rounded-2xl pa-4 shadow-sm mb-3">
+                    <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit mb-1">
+                        @(IsTr ? sc.TitleTr : sc.TitleEn)
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="text-secondary d-block mb-3">
+                        @(IsTr ? sc.DescTr : sc.DescEn)
+                    </MudText>
+
+                    <!-- Top-Down Ocean Encounter SVG -->
+                    <div class="rounded-xl overflow-hidden border border-light mb-3" style="background: #e0f2fe;">
+                        <svg viewBox="0 0 320 200" width="100%" height="auto" style="display:block;">
+                            <!-- Wind Arrows from top -->
+                            <g opacity="0.6">
+                                <line x1="60" y1="12" x2="60" y2="42" stroke="#0284c7" stroke-width="2" />
+                                <path d="M 55,36 L 60,44 L 65,36" fill="none" stroke="#0284c7" stroke-width="2" />
+                                <line x1="160" y1="12" x2="160" y2="42" stroke="#0284c7" stroke-width="2" />
+                                <path d="M 155,36 L 160,44 L 165,36" fill="none" stroke="#0284c7" stroke-width="2" />
+                                <line x1="260" y1="12" x2="260" y2="42" stroke="#0284c7" stroke-width="2" />
+                                <path d="M 255,36 L 260,44 L 265,36" fill="none" stroke="#0284c7" stroke-width="2" />
+                                <text x="160" y="56" text-anchor="middle" font-size="10" font-weight="bold" fill="#0369a1">@(IsTr ? "RÜZGAR ↓" : "WIND ↓")</text>
+                            </g>
+
+                            <!-- Path Lines -->
+                            <line x1="@sc.YourX" y1="@sc.YourY" x2="160" y2="115" stroke="#0ea5e9" stroke-width="2" stroke-dasharray="5 5" opacity="0.7" />
+                            <line x1="@sc.OtherX" y1="@sc.OtherY" x2="160" y2="115" stroke="#f43f5e" stroke-width="2" stroke-dasharray="5 5" opacity="0.7" />
+
+                            <!-- YOUR BOAT (Blue) -->
+                            <g transform="translate(@sc.YourX, @sc.YourY) rotate(@sc.YourHeading)">
+                                <path d="M 0,-22 C 9,-10 9,14 5,20 L -5,20 C -9,14 -9,-10 0,-22 Z" fill="#0ea5e9" stroke="#0f172a" stroke-width="2" />
+                                <line x1="0" y1="-5" x2="@sc.YourBoomX" y2="14" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+                                <circle cx="0" cy="-5" r="2.5" fill="#fde047" />
+                            </g>
+                            <text x="@sc.YourX" y="@(sc.YourY + 34)" text-anchor="middle" font-size="11" font-weight="800" fill="#0369a1">@(IsTr ? "SEN" : "YOU")</text>
+
+                            <!-- OTHER BOAT (Coral/Power or Sail) -->
+                            <g transform="translate(@sc.OtherX, @sc.OtherY) rotate(@sc.OtherHeading)">
+                                <path d="M 0,-22 C 9,-10 9,14 5,20 L -5,20 C -9,14 -9,-10 0,-22 Z" fill="#f43f5e" stroke="#0f172a" stroke-width="2" />
+                                @if (sc.OtherIsMotor)
+                                {
+                                    <rect x="-4" y="-6" width="8" height="14" rx="2" fill="#fde047" />
+                                }
+                                else
+                                {
+                                    <line x1="0" y1="-5" x2="@sc.OtherBoomX" y2="14" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+                                    <circle cx="0" cy="-5" r="2.5" fill="#fde047" />
+                                }
+                            </g>
+                            <text x="@sc.OtherX" y="@(sc.OtherY + 34)" text-anchor="middle" font-size="11" font-weight="800" fill="#be123c">@(sc.OtherIsMotor ? (IsTr ? "MOTORLU" : "POWER") : (IsTr ? "DİĞER" : "OTHER"))</text>
+                        </svg>
+                    </div>
+
+                    @if (!_colregsAnswered)
+                    {
+                        <div class="d-flex gap-3">
+                            <button class="fun-btn fun-btn-success flex-grow-1" @onclick='() => AnswerColregs(true)'>
+                                🛡️ @(IsTr ? "ROTANI KORU" : "STAND ON")
+                            </button>
+                            <button class="fun-btn fun-btn-coral flex-grow-1" @onclick='() => AnswerColregs(false)'>
+                                ↩️ @(IsTr ? "YOL VER" : "GIVE WAY")
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="feedback-pill @(_colregsLastCorrect ? "right" : "wrong") pa-3 rounded-xl mb-3">
+                            <div class="fw-bold mb-1">
+                                @(_colregsLastCorrect ? (IsTr ? "✅ Doğru Karar! (+20 puan)" : "✅ Right Call! (+20 pts)") : (IsTr ? "❌ Dikkat Kaptan!" : "❌ Watch Out Captain!"))
+                            </div>
+                            <div style="font-size: 0.85rem; font-weight: 500;">
+                                @(IsTr ? sc.ExplainTr : sc.ExplainEn)
+                            </div>
+                        </div>
+                        <button class="fun-btn fun-btn-primary w-full" @onclick="NextColregsScenario">
+                            @(IsTr ? "Sıradaki Senaryo →" : "Next Encounter →")
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    }
+    else if (_activeGame == GameMode.Knots)
+    {
+        <!-- ==================== GAME 3: KNOT STUDIO ==================== -->
+        <div class="mini-game-shell pb-16">
+            <div class="d-flex justify-space-between align-center mb-3">
+                <button class="back-pill-btn" @onclick="ReturnToHub">← @Loc["games_back_hub"]</button>
+                <span class="score-pill">🪢 @_knotsMastered.Count / @_knots.Count</span>
+            </div>
+
+            <!-- Knot Selector Pills -->
+            <div class="d-flex gap-2 overflow-x-auto pb-2 mb-3" style="scrollbar-width: none;">
+                @for (int i = 0; i < _knots.Count; i++)
+                {
+                    var idx = i;
+                    var k = _knots[idx];
+                    <button class="knot-pill @(_selectedKnotIndex == idx ? "active" : "")" @onclick="() => SelectKnot(idx)">
+                        @(_knotsMastered.Contains(idx) ? "✅ " : "🪢 ")@(IsTr ? k.NameTr : k.NameEn)
+                    </button>
+                }
+            </div>
+
+            @{
+                var knot = _knots[_selectedKnotIndex];
+                var steps = IsTr ? knot.StepsTr : knot.StepsEn;
+            }
+
+            <div class="bg-white rounded-2xl pa-5 shadow-sm">
+                <div class="d-flex justify-space-between align-start mb-2">
+                    <div>
+                        <MudText Typo="Typo.h6" Class="fw-bold text-navy font-outfit">@(IsTr ? knot.NameTr : knot.NameEn)</MudText>
+                        <MudText Typo="Typo.caption" Class="text-primary fw-bold">@(IsTr ? knot.UseTr : knot.UseEn)</MudText>
+                    </div>
+                    <span class="difficulty-badge">@(IsTr ? knot.DifficultyTr : knot.DifficultyEn)</span>
+                </div>
+
+                <!-- Visual Rope SVG Illustration -->
+                <div class="knot-stage rounded-xl pa-4 my-3 d-flex flex-column align-center justify-center">
+                    <svg viewBox="0 0 240 130" width="220" height="120">
+                        @if (_selectedKnotIndex == 0)
+                        {
+                            <!-- Figure 8 Knot -->
+                            <path d="M 20,95 C 65,95 65,30 115,30 C 165,30 155,100 110,100 C 72,100 95,28 160,42 C 195,50 205,78 225,75" fill="none" stroke="#d97706" stroke-width="11" stroke-linecap="round" />
+                            <path d="M 20,95 C 65,95 65,30 115,30 C 165,30 155,100 110,100 C 72,100 95,28 160,42 C 195,50 205,78 225,75" fill="none" stroke="#fef3c7" stroke-width="3" stroke-dasharray="6 6" stroke-linecap="round" />
+                        }
+                        else if (_selectedKnotIndex == 1)
+                        {
+                            <!-- Reef / Square Knot -->
+                            <path d="M 20,45 L 95,45 C 125,45 125,85 95,85 L 20,85" fill="none" stroke="#0284c7" stroke-width="10" stroke-linecap="round" />
+                            <path d="M 220,45 L 145,45 C 115,45 115,85 145,85 L 220,85" fill="none" stroke="#f59e0b" stroke-width="10" stroke-linecap="round" />
+                        }
+                        else if (_selectedKnotIndex == 2)
+                        {
+                            <!-- Bowline Loop -->
+                            <path d="M 120,12 L 120,48 C 148,48 148,80 120,80 C 92,80 92,48 120,48" fill="none" stroke="#0ea5e9" stroke-width="9" stroke-linecap="round" />
+                            <ellipse cx="120" cy="96" rx="46" ry="22" fill="none" stroke="#0284c7" stroke-width="9" />
+                        }
+                        else if (_selectedKnotIndex == 3)
+                        {
+                            <!-- Clove Hitch on Post -->
+                            <rect x="96" y="14" width="48" height="102" rx="8" fill="#92400e" stroke="#451a03" stroke-width="2" />
+                            <path d="M 35,44 L 155,54 M 85,78 L 155,54 M 85,78 L 205,88" fill="none" stroke="#fde047" stroke-width="10" stroke-linecap="round" />
+                        }
+                        else
+                        {
+                            <!-- Cleat Hitch -->
+                            <path d="M 45,65 L 195,65 M 95,65 L 95,95 M 145,65 L 145,95" stroke="#475569" stroke-width="12" stroke-linecap="round" />
+                            <path d="M 30,105 C 70,90 75,35 120,65 C 165,95 175,35 195,55" fill="none" stroke="#f43f5e" stroke-width="8" stroke-linecap="round" />
+                        }
+                    </svg>
+                    <span class="step-counter-badge mt-1">@(IsTr ? $"Adım {_knotStep + 1} / {steps.Count}" : $"Step {_knotStep + 1} / {steps.Count}")</span>
+                </div>
+
+                <!-- Step Description -->
+                <div class="step-instruction-box pa-3 rounded-xl mb-4">
+                    <MudText Typo="Typo.body2" Class="fw-bold text-navy">
+                        @steps[_knotStep]
+                    </MudText>
+                </div>
+
+                <!-- Stepper Controls -->
+                <div class="d-flex gap-3">
+                    <button class="fun-btn fun-btn-light flex-grow-1" disabled="@(_knotStep == 0)" @onclick="PrevKnotStep">
+                        ← @(IsTr ? "Önceki" : "Prev")
+                    </button>
+                    @if (_knotStep < steps.Count - 1)
+                    {
+                        <button class="fun-btn fun-btn-primary flex-grow-1" @onclick="NextKnotStep">
+                            @(IsTr ? "Sonraki Adım →" : "Next Step →")
+                        </button>
+                    }
+                    else
+                    {
+                        <button class="fun-btn fun-btn-success flex-grow-1" @onclick="MarkKnotMastered">
+                            @(IsTr ? "Bağı Öğrendim! (+10 XP) ✓" : "Knot Mastered! (+10 XP) ✓")
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+    else if (_activeGame == GameMode.Wind)
+    {
+        <!-- ==================== GAME 4: WIND TRIM CHALLENGE ==================== -->
+        <div class="mini-game-shell pb-16">
+            <div class="d-flex justify-space-between align-center mb-3">
+                <button class="back-pill-btn" @onclick="ReturnToHub">← @Loc["games_back_hub"]</button>
+                <span class="score-pill">🌬️ @_windChallengeScore @(IsTr ? "Puan" : "Pts")</span>
+            </div>
+
+            <div class="prompt-banner bg-white rounded-2xl pa-4 shadow-sm mb-3 d-flex align-center gap-3">
+                <SaltyMascot Mood="happy" SizePx="52" />
+                <div>
+                    <MudText Typo="Typo.caption" Class="text-primary fw-bold uppercase">@(IsTr ? "SALTY'NİN RÜZGAR GÖREVİ:" : "SALTY'S WIND MISSION:")</MudText>
+                    <MudText Typo="Typo.body2" Class="fw-bold text-navy">
+                        @(IsTr ? "Tekneyi istediğin seyir açısına çevir (45°, 90°, 135°, 180°) ve yelkeni mükemmel yeşil noktaya getir!" : "Turn the boat to any Point of Sail (45°, 90°, 135°, 180°) and trim the sail into the green groove!")
+                    </MudText>
+                </div>
+            </div>
+
+            <WindWidget OnSuccessfulTrim="OnWindTrainerSuccess" />
+        </div>
+    }
+</div>
+
+<style>
+    .games-page-container {
+        max-width: 440px;
+        margin: 0 auto;
+        font-family: 'Outfit', sans-serif;
+    }
+    .arcade-hero-banner {
+        background: linear-gradient(135deg, #0284c7 0%, #6366f1 100%);
+    }
+    .hero-wave-bg {
+        position: absolute;
+        bottom: -24px;
+        left: -10%;
+        width: 120%;
+        height: 60px;
+        background: rgba(255, 255, 255, 0.12);
+        border-radius: 50%;
+    }
+    .arcade-pill {
+        display: inline-block;
+        background: rgba(255, 255, 255, 0.22);
+        padding: 2px 10px;
+        border-radius: 99px;
+        font-size: 0.7rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+    }
+
+    /* Launcher Cards */
+    .game-launcher-card {
+        background: #ffffff;
+        border: 2px solid #e2e8f0;
+        border-bottom: 5px solid #cbd5e1;
+        cursor: pointer;
+        transition: all 0.18s ease;
+    }
+    .game-launcher-card:active {
+        transform: translateY(3px);
+        border-bottom-width: 2px;
+    }
+    .game-launcher-card.card-sky:hover { border-color: #38bdf8; }
+    .game-launcher-card.card-purple:hover { border-color: #a78bfa; }
+    .game-launcher-card.card-amber:hover { border-color: #fbbf24; }
+    .game-launcher-card.card-emerald:hover { border-color: #34d399; }
+
+    .game-icon-box {
+        width: 60px;
+        height: 60px;
+        border-radius: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        flex-shrink: 0;
+    }
+    .bg-sky { background: #e0f2fe; }
+    .bg-purple { background: #ede9fe; }
+    .bg-amber { background: #fef3c7; }
+    .bg-emerald { background: #d1fae5; }
+
+    .best-score-chip {
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #b45309;
+        background: #fef3c7;
+        padding: 2px 8px;
+        border-radius: 99px;
+        white-space: nowrap;
+    }
+    .xp-tag {
+        font-size: 0.75rem;
+        font-weight: 800;
+        color: #0284c7;
+        background: #e0f2fe;
+        padding: 4px 10px;
+        border-radius: 10px;
+    }
+    .play-cta-pill {
+        background: #0ea5e9;
+        color: #fff;
+        font-weight: 800;
+        font-size: 0.78rem;
+        padding: 6px 14px;
+        border-radius: 12px;
+        box-shadow: 0 3px 0 #0284c7;
+    }
+    .play-cta-pill.purple { background: #8b5cf6; box-shadow: 0 3px 0 #6d28d9; }
+    .play-cta-pill.amber { background: #f59e0b; box-shadow: 0 3px 0 #b45309; }
+    .play-cta-pill.emerald { background: #10b981; box-shadow: 0 3px 0 #047857; }
+
+    /* Mini-Game Common Controls */
+    .back-pill-btn {
+        border: 2px solid #e2e8f0;
+        background: #ffffff;
+        color: #334155;
+        font-weight: 700;
+        font-size: 0.82rem;
+        padding: 6px 14px;
+        border-radius: 99px;
+        cursor: pointer;
+    }
+    .score-pill {
+        background: #fef3c7;
+        color: #92400e;
+        font-weight: 800;
+        font-size: 0.82rem;
+        padding: 5px 12px;
+        border-radius: 99px;
+    }
+    .round-pill {
+        background: #e0f2fe;
+        color: #0369a1;
+        font-weight: 800;
+        font-size: 0.82rem;
+        padding: 5px 12px;
+        border-radius: 99px;
+    }
+    .prompt-banner {
+        border: 2px solid #e0f2fe;
+    }
+    .boat-svg-card {
+        border: 3px solid #ffffff;
+        background: #bae6fd;
+    }
+    .svg-hotspot {
+        cursor: pointer;
+        transition: opacity 0.2s;
+    }
+    .svg-hotspot:hover {
+        filter: brightness(1.08);
+    }
+    .hotspot-dot {
+        fill: #f59e0b;
+        stroke: #ffffff;
+        stroke-width: 2.5;
+        animation: pulseDot 1.6s infinite alternate;
+    }
+    .svg-hotspot.found .hotspot-dot {
+        fill: #10b981;
+        animation: none;
+    }
+    @@keyframes pulseDot {
+        0% { r: 7; opacity: 0.85; }
+        100% { r: 10; opacity: 1; }
+    }
+    .feedback-pill {
+        font-size: 0.9rem;
+    }
+    .feedback-pill.right {
+        background: #dcfce7;
+        color: #166534;
+        border: 2px solid #86efac;
+    }
+    .feedback-pill.wrong {
+        background: #ffe4e6;
+        color: #9f1239;
+        border: 2px solid #fda4af;
+    }
+
+    /* Knot Studio */
+    .knot-pill {
+        border: 2px solid #e2e8f0;
+        background: #ffffff;
+        color: #475569;
+        font-weight: 700;
+        font-size: 0.78rem;
+        padding: 7px 14px;
+        border-radius: 99px;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+    .knot-pill.active {
+        background: #f59e0b;
+        color: #ffffff;
+        border-color: #d97706;
+    }
+    .knot-stage {
+        background: linear-gradient(135deg, #f0f9ff 0%, #fef9c3 100%);
+        border: 2px dashed #bae6fd;
+    }
+    .step-counter-badge {
+        background: #0f172a;
+        color: #ffffff;
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 3px 12px;
+        border-radius: 99px;
+    }
+    .step-instruction-box {
+        background: #f8fafc;
+        border-left: 4px solid #0ea5e9;
+    }
+    .difficulty-badge {
+        background: #fef3c7;
+        color: #92400e;
+        font-size: 0.7rem;
+        font-weight: 800;
+        padding: 3px 10px;
+        border-radius: 8px;
+    }
+    .result-card {
+        border: 2px solid #bae6fd;
+    }
+    .w-full { width: 100%; }
+    .uppercase { text-transform: uppercase; letter-spacing: 0.05em; }
+    .text-navy { color: #0f172a !important; }
+    .text-secondary { color: #475569 !important; }
+    .text-primary { color: #0ea5e9 !important; }
+    .fw-bold { font-weight: 700; }
+</style>
+
+@code {
+    private enum GameMode { Hub, Anatomy, Colregs, Knots, Wind }
+
+    private GameMode _activeGame = GameMode.Hub;
+    private bool _showConfetti = false;
+    private bool IsTr => Loc.CurrentLanguage == "tr";
+
+    // Game 1: Anatomy
+    private record AnatomyTarget(string Id, string NameTr, string NameEn, string HintTr, string HintEn);
+    private List<AnatomyTarget> _anatomyTargets = new();
+    private HashSet<string> _anatomyFound = new();
+    private int _anatomyRound = 0;
+    private int _anatomyScore = 0;
+    private bool _anatomyFinished = false;
+    private bool _anatomyLastWrong = false;
+    private string _anatomyFeedback = "";
+
+    // Game 2: COLREGs
+    private record ColregsScenario(
+        string TitleTr, string TitleEn,
+        string DescTr, string DescEn,
+        bool ShouldStandOn,
+        string ExplainTr, string ExplainEn,
+        int YourX, int YourY, int YourHeading, int YourBoomX,
+        int OtherX, int OtherY, int OtherHeading, int OtherBoomX, bool OtherIsMotor);
+    private List<ColregsScenario> _colregsScenarios = new();
+    private int _colregsIndex = 0;
+    private int _colregsScore = 0;
+    private bool _colregsAnswered = false;
+    private bool _colregsLastCorrect = false;
+    private bool _colregsFinished = false;
+
+    // Game 3: Knots
+    private record KnotGuide(string NameTr, string NameEn, string UseTr, string UseEn, string DifficultyTr, string DifficultyEn, List<string> StepsTr, List<string> StepsEn);
+    private List<KnotGuide> _knots = new();
+    private int _selectedKnotIndex = 0;
+    private int _knotStep = 0;
+    private HashSet<int> _knotsMastered = new();
+
+    // Game 4: Wind
+    private int _windChallengeScore = 0;
+    private DateTime _lastWindReward = DateTime.MinValue;
+
+    protected override void OnInitialized()
+    {
+        Loc.OnChange += StateHasChanged;
+        StateStore.OnChange += StateHasChanged;
+        InitGameData();
+    }
+
+    private void InitGameData()
+    {
+        _anatomyTargets = new()
+        {
+            new("mast", "Direk (Mast)", "The Mast", "Yelkenleri göğe tutan uzun dikey direk.", "Tall vertical pole holding up the sails."),
+            new("boom", "Bumba (Boom)", "The Boom", "Ana yelkenin altındaki yatay boru — kafanı koru!", "Horizontal bar under the mainsail—mind your head!"),
+            new("mainsail", "Ana Yelken (Mainsail)", "The Mainsail", "Direğin arkasındaki büyük ana yelken.", "Large primary sail behind the mast."),
+            new("jib", "Flok Yelkeni (Jib)", "The Jib Sail", "Ön taraftaki üçgen yelken.", "Triangular headsail at the front."),
+            new("keel", "Salma (Keel)", "The Keel", "Su altında dengeyi sağlayan ağır yüzgeç.", "Heavy underwater fin keeping the boat upright."),
+            new("rudder", "Dümen Palası (Rudder)", "The Rudder", "Arkadaki su altı yönlendirme kanadı.", "Underwater steering blade at the stern."),
+            new("hull", "Gövde (Hull)", "The Hull", "Teknenin yüzen ana gövdesi.", "Main floating body of the sailboat."),
+            new("bow", "Pruva / Burun (Bow)", "The Bow", "Teknenin en ön sivri ucu.", "The pointy front tip of the boat.")
+        };
+
+        _colregsScenarios = new()
+        {
+            new(
+                "Karşıt Kontralar (Sancak vs İskele)", "Opposite Tacks (Starboard vs Port)",
+                "Rüzgar tepeden esiyor. Senin bumban solda (Sancak Kontra), diğer tekne İskele Kontrada!",
+                "Wind blows from above. Your boom is on the left (Starboard Tack); the other boat is on Port Tack!",
+                true,
+                "Sancak Kontra her zaman önceliklidir! Rotanı ve hızını koru.",
+                "Starboard Tack always has right of way! Stand on and hold course.",
+                230, 145, -55, -14,
+                85, 145, 55, 14, false
+            ),
+            new(
+                "İskele Kontradasın!", "You Are on Port Tack!",
+                "Rüzgarı sol yanından alıyorsun (İskele Kontra). Karşıdaki yelkenli Sancak Kontrada geliyor!",
+                "Wind hits your left side (Port Tack). The oncoming sailboat is on Starboard Tack!",
+                false,
+                "İskele kontra daima Sancak kontraya YOL VERİR! Kıçı arkasından geçecek şekilde rotasını aç.",
+                "Port Tack always GIVES WAY to Starboard Tack! Alter course early to pass behind them.",
+                85, 145, 55, 14,
+                230, 145, -55, -14, false
+            ),
+            new(
+                "Yelkenli vs Motorlu Yat", "Sailboat vs Powerboat",
+                "Açık denizde tamamen yelkenle seyir halindesin. Yandan bir motorlu yat yaklaşıyor.",
+                "You are sailing under wind power in open water. A powerboat approaches from the side.",
+                true,
+                "Açık denizde motorlu tekneler yelkenlilere yol verir! (Yine de dikkatli ol ve gözünü ayırma!)",
+                "In open water, powerboats give way to sailboats! (Stay alert in case they don't see you!)",
+                95, 140, 65, 12,
+                235, 130, -70, 0, true
+            ),
+            new(
+                "Aynı Kontra: Rüzgar Üstü!", "Same Tack: Windward Boat!",
+                "İkiniz de aynı yöne gidiyorsunuz ama sen rüzgara daha yakınsın (Rüzgar Üstü).",
+                "Both sailboats are on the same tack, and you are closer to the wind (Windward).",
+                false,
+                "Aynı kontrada Rüzgar Üstündeki tekne daima Rüzgar Altındakine YOL VERİR!",
+                "On the same tack, the Windward boat must always GIVE WAY to the Leeward boat!",
+                110, 95, 100, 14,
+                165, 145, 95, 14, false
+            ),
+            new(
+                "Arkadan Yetişiyorsun!", "You Are Overtaking!",
+                "Önündeki daha yavaş bir yelkenliye arkadan yetişip geçmek üzeresin.",
+                "You are catching up from behind a slower vessel ahead of you.",
+                false,
+                "Yetişen tekne — yelkenli veya motorlu fark etmez — daima YOL VERMEK zorundadır!",
+                "The overtaking boat—sail or power—must ALWAYS give way and keep clear!",
+                85, 150, 75, 14,
+                195, 118, 75, 14, false
+            )
+        };
+
+        _knots = new()
+        {
+            new("Sekizli Bağı", "Figure-Eight Knot",
+                "Halatın makaradan kaçmasını önleyen durdurucu bağ.", "Stopper knot preventing lines from slipping through blocks.",
+                "Kolay ⭐", "Easy ⭐",
+                new() { "1. Halatın ucunda basit bir halka (döngü) oluştur.", "2. Kısa ucu ana halatın altından tamamen dolandır (8 şekli oluşur).", "3. Kısa ucu ilk oluşturduğun halkanın içinden geçir ve iki ucu çekerek sık!" },
+                new() { "1. Form a simple loop near the end of the line.", "2. Wrap the tail completely behind the standing line (making an '8').", "3. Tuck the tail up through the first loop and pull both ends snug!" }),
+            new("Camadan Bağı", "Reef (Square) Knot",
+                "Eşit kalınlıktaki iki halatı birbirine ekler.", "Joins two lines of equal thickness together.",
+                "Kolay ⭐", "Easy ⭐",
+                new() { "1. Sağdaki ucu soldaki ucun üstünden geçirip bir düğüm at.", "2. Şimdi soldaki ucu sağdaki ucun üstünden geçirip ikinci düğümü at.", "3. İki tarafı çek: İki halka simetrik kilitlenmeli! ('Sağ solun üstüne, sol sağın üstüne')" },
+                new() { "1. Cross the RIGHT end over the LEFT end and tuck under.", "2. Now cross the LEFT end over the RIGHT end and tuck under.", "3. Pull tight—both loops lie flat and symmetric! ('Right over left, left over right')" }),
+            new("İzbarço Bağı", "Bowline",
+                "Düğümlerin kralı! Kaymayan, sıkışmayan güvenli kasa (halka) bağı.", "King of Knots! Non-slip loop that never jams under heavy load.",
+                "Orta ⭐⭐", "Medium ⭐⭐",
+                new() { "1. Ana halatta küçük bir 'tavşan deliği' halkası oluştur.", "2. Kısa uç (tavşan) deliğin altından yukarı çıkar.", "3. Tavşan uzun halatın (ağacın) etrafından dolanır ve aynı delikten aşağı geri girer. Sık!" },
+                new() { "1. Make a small loop ('rabbit hole') in the standing part.", "2. Pass the working end ('rabbit') UP through the hole.", "3. Go AROUND the standing line ('tree') and back DOWN the hole. Pull tight!" }),
+            new("Kazık Bağı", "Clove Hitch",
+                "Usturmaçaları vardevelaya veya direğe hızlıca bağlar.", "Quickly ties fenders to lifelines or posts.",
+                "Orta ⭐⭐", "Medium ⭐⭐",
+                new() { "1. Halatı direğin etrafından bir kez dolandır ve kendi üzerinden çapraz geçir.", "2. Direğin etrafından ikinci bir tur daha at.", "3. Kısa ucu son oluşturduğun çaprazın altından geçirip sıkıştır!" },
+                new() { "1. Wrap the line around the post and cross over itself.", "2. Wrap around the post a second time.", "3. Tuck the working end under the last wrap and snug tight!" }),
+            new("Koçboynuzu Bağı", "Cleat Hitch",
+                "Tekneyi iskeledeki koçboynuzuna güvenle sabitler.", "Secures your sailboat safely to a dock cleat.",
+                "Kolay ⭐", "Easy ⭐",
+                new() { "1. Halatı koçboynuzunun tabanından tam bir tur dolandır.", "2. İki boynuzun etrafında en az iki kez çapraz '8' çiz.", "3. Son turda bir ters halka (kilitleme) yapıp boynuzun altına sıkıştır!" },
+                new() { "1. Make one full base wrap around the cleat.", "2. Cross over in a figure-8 pattern around both horns.", "3. Finish with an inverted locking half-hitch under one horn!" })
+        };
+    }
+
+    private async Task StartAnatomyGame()
+    {
+        await SoundFx.PlayClickAsync();
+        _activeGame = GameMode.Anatomy;
+        _anatomyRound = 0;
+        _anatomyScore = 0;
+        _anatomyFound.Clear();
+        _anatomyFinished = false;
+        _anatomyLastWrong = false;
+        _anatomyFeedback = "";
+        _showConfetti = false;
+    }
+
+    private string GetHotspotClass(string id) => _anatomyFound.Contains(id) ? "found" : "";
+
+    private async Task OnAnatomyPartClicked(string partId)
+    {
+        if (_anatomyFinished) return;
+        var target = _anatomyTargets[_anatomyRound];
+
+        if (partId == target.Id)
+        {
+            await SoundFx.PlayCorrectAsync();
+            _anatomyFound.Add(partId);
+            _anatomyScore += 15;
+            _anatomyLastWrong = false;
+            _anatomyFeedback = IsTr ? $"Harika! {target.NameTr} bulundu! (+15)" : $"Spot on! Found {target.NameEn}! (+15)";
+            _anatomyRound++;
+
+            if (_anatomyRound >= _anatomyTargets.Count)
+            {
+                _anatomyFinished = true;
+                _showConfetti = true;
+                await SoundFx.PlayVictoryAsync();
+                StateStore.RecordMiniGameScore("anatomy", _anatomyScore, 25);
+                Snackbar.Add(IsTr ? "Tekne Avı tamamlandı! +25 Düğüm XP! ⛵" : "Boat Hunt complete! +25 Knots XP! ⛵", Severity.Success);
+            }
+        }
+        else
+        {
+            await SoundFx.PlayWrongAsync();
+            _anatomyScore = Math.Max(0, _anatomyScore - 5);
+            _anatomyLastWrong = true;
+            _anatomyFeedback = IsTr ? "Burası değil Kaptan! İpucuna bakıp tekrar dokun!" : "Not that spot Captain! Check the hint and try again!";
+        }
+    }
+
+    private async Task StartColregsGame()
+    {
+        await SoundFx.PlayClickAsync();
+        _activeGame = GameMode.Colregs;
+        _colregsIndex = 0;
+        _colregsScore = 0;
+        _colregsAnswered = false;
+        _colregsFinished = false;
+        _showConfetti = false;
+    }
+
+    private async Task AnswerColregs(bool choseStandOn)
+    {
+        var sc = _colregsScenarios[_colregsIndex];
+        _colregsAnswered = true;
+        _colregsLastCorrect = (choseStandOn == sc.ShouldStandOn);
+        if (_colregsLastCorrect)
+        {
+            _colregsScore += 20;
+            await SoundFx.PlayCorrectAsync();
+        }
+        else
+        {
+            await SoundFx.PlayWrongAsync();
+        }
+    }
+
+    private async Task NextColregsScenario()
+    {
+        await SoundFx.PlayClickAsync();
+        _colregsAnswered = false;
+        _colregsIndex++;
+        if (_colregsIndex >= _colregsScenarios.Count)
+        {
+            _colregsFinished = true;
+            _showConfetti = true;
+            await SoundFx.PlayVictoryAsync();
+            StateStore.RecordMiniGameScore("colregs", _colregsScore, 30);
+            Snackbar.Add(IsTr ? "Geçiş Üstünlüğü testi tamamlandı! +30 XP! 🧭" : "COLREGs Reflex complete! +30 XP! 🧭", Severity.Success);
+        }
+    }
+
+    private async Task StartKnotStudio()
+    {
+        await SoundFx.PlayClickAsync();
+        _activeGame = GameMode.Knots;
+        _selectedKnotIndex = 0;
+        _knotStep = 0;
+        _showConfetti = false;
+    }
+
+    private async Task SelectKnot(int idx)
+    {
+        await SoundFx.PlayClickAsync();
+        _selectedKnotIndex = idx;
+        _knotStep = 0;
+    }
+
+    private void PrevKnotStep()
+    {
+        if (_knotStep > 0) _knotStep--;
+    }
+
+    private async Task NextKnotStep()
+    {
+        await SoundFx.PlayClickAsync();
+        _knotStep++;
+    }
+
+    private async Task MarkKnotMastered()
+    {
+        bool added = _knotsMastered.Add(_selectedKnotIndex);
+        await SoundFx.PlayCorrectAsync();
+        int score = _knotsMastered.Count * 20;
+        StateStore.RecordMiniGameScore("knots", score, added ? 10 : 2);
+        if (_knotsMastered.Count == _knots.Count)
+        {
+            _showConfetti = true;
+            await SoundFx.PlayVictoryAsync();
+            Snackbar.Add(IsTr ? "Tüm 5 denizci bağında ustalaştın! 🏆" : "You mastered all 5 sailing knots! 🏆", Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add(IsTr ? "Harika! Sıradaki bağı dene! (+10 XP) 🪢" : "Great job! Try the next knot! (+10 XP) 🪢", Severity.Success);
+            _selectedKnotIndex = (_selectedKnotIndex + 1) % _knots.Count;
+            _knotStep = 0;
+        }
+    }
+
+    private async Task StartWindTrainer()
+    {
+        await SoundFx.PlayClickAsync();
+        _activeGame = GameMode.Wind;
+        _windChallengeScore = 0;
+        _showConfetti = false;
+    }
+
+    private async Task OnWindTrainerSuccess(int xp)
+    {
+        if ((DateTime.UtcNow - _lastWindReward).TotalSeconds < 2.5) return;
+        _lastWindReward = DateTime.UtcNow;
+        _windChallengeScore += 20;
+        await SoundFx.PlayCorrectAsync();
+        StateStore.RecordMiniGameScore("wind", _windChallengeScore, 10);
+        Snackbar.Add(IsTr ? "Mükemmel trim! +10 Düğüm XP! 🌬️" : "Perfect sail trim! +10 Knots XP! 🌬️", Severity.Success);
+    }
+
+    private async Task ReturnToHub()
+    {
+        await SoundFx.PlayClickAsync();
+        _showConfetti = false;
+        _activeGame = GameMode.Hub;
+    }
+
+    public void Dispose()
+    {
+        Loc.OnChange -= StateHasChanged;
+        StateStore.OnChange -= StateHasChanged;
+    }
+}

@@ -1,0 +1,376 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject UserStateStore StateStore
+@inject SoundFxService SoundFx
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<MudThemeProvider Theme="@FunSailTheme.OceanTheme" />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<ConfettiBurst Active="@_showLevelUpConfetti" />
+
+<MudLayout Class="funsail-layout bg-theme-background">
+    @if (!IsFullScreenPage)
+    {
+        <!-- Top Stats Header (Sticky Mobile Dashboard with iOS/Android Safe Area) -->
+        <MudAppBar Elevation="0" Dense="true" Class="px-3 border-b border-light glassmorphic top-stats-bar">
+            <div class="d-flex justify-space-between align-center w-full py-2">
+                <!-- Streak Flame -->
+                <div class="stat-pill streak-pill hover-scale pointer" @onclick='() => NavigateTo("/profile")'>
+                    <MudIcon Icon="@Icons.Material.Filled.LocalFireDepartment" Color="Color.Error" Size="Size.Small" Class="flame-pulse" />
+                    <span class="fw-bold text-navy font-outfit">@Loc.Get("layout_days", StateStore.Stats.CurrentStreak)</span>
+                </div>
+
+                <!-- Level & Progress Bar -->
+                <div class="d-flex flex-column align-center flex-grow-1 mx-3" style="max-width: 170px;">
+                    <div class="d-flex justify-space-between align-center w-full mb-1">
+                        <span class="level-tag font-outfit">@Loc.Get("layout_level", StateStore.Stats.CurrentLevel)</span>
+                        <span class="xp-ratio-text">@StateStore.Stats.LevelProgressXp/@StateStore.Stats.XpNeededForNextLevel</span>
+                    </div>
+                    <div class="xp-bar-track w-full">
+                        <div class="xp-bar-fill" style="width: @(Math.Clamp(LevelPercentage, 4, 100))%;"></div>
+                    </div>
+                </div>
+
+                <!-- Total Knots (XP) -->
+                <div class="stat-pill knots-pill hover-scale pointer" @onclick='() => NavigateTo("/profile")'>
+                    <MudIcon Icon="@Icons.Material.Filled.Stars" Color="Color.Warning" Size="Size.Small" />
+                    <span class="fw-bold text-navy font-outfit">@StateStore.Stats.TotalXp</span>
+                </div>
+            </div>
+        </MudAppBar>
+    }
+
+    <!-- Main Dynamic Content Panel -->
+    <MudMainContent Class="@(IsFullScreenPage ? "pa-0 flex-grow-1 overflow-y-auto" : "pa-0 pt-2 flex-grow-1 pb-20 overflow-y-auto")" Style="@(IsFullScreenPage ? "min-height: 100vh;" : "min-height: calc(100vh - 120px);")">
+        @Body
+    </MudMainContent>
+
+    @if (!IsFullScreenPage)
+    {
+        <!-- Bottom Sticky Navigation Bar (5 Ergonomic Mobile Tabs + iOS Safe Area) -->
+        <div class="bottom-nav border-t border-light glassmorphic">
+            <div class="nav-grid">
+                <button class="nav-btn @ActiveCss("/")" @onclick='() => NavigateTo("/")'>
+                    <div class="nav-icon-pill">
+                        <MudIcon Icon="@Icons.Material.Filled.Map" Size="Size.Medium" />
+                    </div>
+                    <span>@Loc["nav_voyage"]</span>
+                </button>
+                <button class="nav-btn @ActiveCss("/games")" @onclick='() => NavigateTo("/games")'>
+                    <div class="nav-icon-pill">
+                        <MudIcon Icon="@Icons.Material.Filled.SportsEsports" Size="Size.Medium" />
+                    </div>
+                    <span>@Loc["nav_games"]</span>
+                </button>
+                <button class="nav-btn @ActiveCss("/chat")" @onclick='() => NavigateTo("/chat")'>
+                    <div class="nav-icon-pill">
+                        <MudIcon Icon="@Icons.Material.Filled.Forum" Size="Size.Medium" />
+                    </div>
+                    <span>@Loc["nav_chat"]</span>
+                </button>
+                <button class="nav-btn @ActiveExploreCss()" @onclick='() => NavigateTo("/explore")'>
+                    <div class="nav-icon-pill">
+                        <MudIcon Icon="@Icons.Material.Filled.Explore" Size="Size.Medium" />
+                    </div>
+                    <span>@Loc["nav_explore"]</span>
+                </button>
+                <button class="nav-btn @ActiveCss("/profile")" @onclick='() => NavigateTo("/profile")'>
+                    <div class="nav-icon-pill">
+                        <MudIcon Icon="@Icons.Material.Filled.Portrait" Size="Size.Medium" />
+                    </div>
+                    <span>@Loc["nav_logbook"]</span>
+                </button>
+            </div>
+        </div>
+    }
+</MudLayout>
+
+@code {
+    private bool _showLevelUpConfetti = false;
+    private int LevelPercentage => StateStore.Stats.XpNeededForNextLevel > 0
+        ? (int)((double)StateStore.Stats.LevelProgressXp / StateStore.Stats.XpNeededForNextLevel * 100)
+        : 0;
+
+    private bool IsFullScreenPage
+    {
+        get
+        {
+            var relative = Navigation.ToBaseRelativePath(Navigation.Uri).ToLowerInvariant();
+            return relative.Contains("onboarding") || relative.Contains("lesson") || relative.Contains("simulator");
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        StateStore.OnChange += HandleStateChange;
+        StateStore.OnLevelUp += HandleLevelUp;
+        Loc.OnChange += HandleStateChange;
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    private void HandleStateChange()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async void HandleLevelUp(int newLevel)
+    {
+        _showLevelUpConfetti = true;
+        await SoundFx.PlayVictoryAsync();
+        var rank = Loc.GetRank(newLevel);
+        var msg = Loc.CurrentLanguage == "tr"
+            ? $"🎉 Seviye {newLevel} oldun! Yeni Rütben: {rank}!"
+            : $"🎉 Level {newLevel} Reached! New Rank: {rank}!";
+        Snackbar.Add(msg, Severity.Success);
+        await InvokeAsync(StateHasChanged);
+        await Task.Delay(2600);
+        _showLevelUpConfetti = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        StateHasChanged();
+    }
+
+    private async Task NavigateTo(string path)
+    {
+        await SoundFx.PlayClickAsync();
+        Navigation.NavigateTo(path);
+    }
+
+    private string ActiveCss(string path)
+    {
+        var relative = Navigation.ToBaseRelativePath(Navigation.Uri);
+        var current = string.IsNullOrEmpty(relative) ? "/" : $"/{relative}";
+        return current.Equals(path, StringComparison.OrdinalIgnoreCase) ? "active" : "";
+    }
+
+    private string ActiveExploreCss()
+    {
+        var relative = Navigation.ToBaseRelativePath(Navigation.Uri).ToLowerInvariant();
+        return (relative.StartsWith("explore") || relative.StartsWith("marinas") || relative.StartsWith("galley")) ? "active" : "";
+    }
+
+    public void Dispose()
+    {
+        StateStore.OnChange -= HandleStateChange;
+        StateStore.OnLevelUp -= HandleLevelUp;
+        Loc.OnChange -= HandleStateChange;
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+}
+
+<style>
+    .funsail-layout {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        max-width: 480px;
+        margin: 0 auto;
+        background: linear-gradient(180deg, #f0f9ff 0%, #f0fdfa 55%, #ecfeff 100%);
+        border-left: 1px solid #e0f2fe;
+        border-right: 1px solid #e0f2fe;
+        position: relative;
+    }
+    .top-stats-bar {
+        background: rgba(255, 255, 255, 0.92) !important;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        position: sticky !important;
+        top: 0;
+        width: 100%;
+        padding-top: env(safe-area-inset-top);
+    }
+    .stat-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 10px;
+        border-radius: 99px;
+        font-size: 0.78rem;
+        border: 1.5px solid #e2e8f0;
+        background: #ffffff;
+    }
+    .streak-pill { border-color: #fecdd3; background: #fff1f2; }
+    .knots-pill { border-color: #fde68a; background: #fffbeb; }
+    .level-tag {
+        font-size: 0.72rem;
+        font-weight: 800;
+        color: #0284c7;
+        background: #e0f2fe;
+        padding: 1px 7px;
+        border-radius: 6px;
+    }
+    .xp-ratio-text {
+        font-size: 0.68rem;
+        font-weight: 700;
+        color: #64748b;
+    }
+    .xp-bar-track {
+        height: 9px;
+        background: #e2e8f0;
+        border-radius: 99px;
+        overflow: hidden;
+    }
+    .xp-bar-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%);
+        border-radius: 99px;
+        transition: width 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Tactile Duolingo-style 3D Buttons (Global) */
+    .fun-btn {
+        border: none;
+        border-radius: 16px;
+        padding: 13px 18px;
+        font-family: 'Outfit', sans-serif;
+        font-weight: 800;
+        font-size: 0.92rem;
+        cursor: pointer;
+        transition: transform 0.1s ease, box-shadow 0.1s ease;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .fun-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        transform: none !important;
+    }
+    .fun-btn-primary {
+        background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+        color: #ffffff;
+        box-shadow: 0 4px 0 #0284c7;
+    }
+    .fun-btn-primary:active:not(:disabled) {
+        transform: translateY(3px);
+        box-shadow: 0 1px 0 #0284c7;
+    }
+    .fun-btn-success {
+        background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+        color: #ffffff;
+        box-shadow: 0 4px 0 #047857;
+    }
+    .fun-btn-success:active:not(:disabled) {
+        transform: translateY(3px);
+        box-shadow: 0 1px 0 #047857;
+    }
+    .fun-btn-warning {
+        background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+        color: #0f172a;
+        box-shadow: 0 4px 0 #b45309;
+    }
+    .fun-btn-warning:active:not(:disabled) {
+        transform: translateY(3px);
+        box-shadow: 0 1px 0 #b45309;
+    }
+    .fun-btn-coral {
+        background: linear-gradient(180deg, #fb7185 0%, #f43f5e 100%);
+        color: #ffffff;
+        box-shadow: 0 4px 0 #be123c;
+    }
+    .fun-btn-coral:active:not(:disabled) {
+        transform: translateY(3px);
+        box-shadow: 0 1px 0 #be123c;
+    }
+    .fun-btn-light {
+        background: #ffffff;
+        color: #334155;
+        border: 2px solid #cbd5e1;
+        box-shadow: 0 4px 0 #cbd5e1;
+    }
+    .fun-btn-light:active:not(:disabled) {
+        transform: translateY(3px);
+        box-shadow: 0 1px 0 #cbd5e1;
+    }
+
+    .w-full { width: 100%; }
+    .text-navy { color: #0F172A !important; }
+    .text-secondary { color: #475569 !important; }
+    .font-outfit { font-family: 'Outfit', sans-serif; }
+    .fw-bold { font-weight: 700; }
+    .glassmorphic {
+        background: rgba(255, 255, 255, 0.92) !important;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+    }
+    .border-b { border-bottom: 1px solid #e0f2fe; }
+    .border-t { border-top: 1px solid #e0f2fe; }
+
+    /* Bottom Nav Bar with Safe Area */
+    .bottom-nav {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        max-width: 480px;
+        margin: 0 auto;
+        min-height: 68px;
+        padding-bottom: env(safe-area-inset-bottom);
+        z-index: 100;
+        background: rgba(255, 255, 255, 0.96);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+    }
+    .nav-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        width: 100%;
+        height: 64px;
+    }
+    .nav-btn {
+        border: none;
+        background: transparent;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: #64748b;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.7rem;
+        font-weight: 700;
+        transition: all 0.2s ease-in-out;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .nav-icon-pill {
+        padding: 3px 12px;
+        border-radius: 99px;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .nav-btn span {
+        margin-top: 2px;
+    }
+    .nav-btn.active {
+        color: #0284c7;
+        font-weight: 800;
+    }
+    .nav-btn.active .nav-icon-pill {
+        background: #e0f2fe;
+        color: #0284c7;
+        transform: translateY(-2px);
+    }
+
+    .flame-pulse {
+        animation: pulseFlame 1.5s infinite alternate;
+    }
+    @@keyframes pulseFlame {
+        0% { transform: scale(1); filter: drop-shadow(0 0 1px rgba(244,63,94,0.4)); }
+        100% { transform: scale(1.15); filter: drop-shadow(0 0 4px rgba(244,63,94,0.8)); }
+    }
+    .hover-scale:hover { transform: scale(1.04); }
+    .pointer { cursor: pointer; }
+</style>

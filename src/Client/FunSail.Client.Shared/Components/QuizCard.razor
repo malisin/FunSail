@@ -1,0 +1,228 @@
+<div class="quiz-card pa-4 rounded-2xl bg-white border border-light shadow-sm">
+    <!-- Question Header -->
+    <div class="question-header mb-4">
+        <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">@QuestionText</MudText>
+    </div>
+
+    <!-- Image illustration if provided -->
+    @if (!string.IsNullOrEmpty(ImageUrl))
+    {
+        <div class="d-flex justify-center mb-4 rounded-xl overflow-hidden bg-slate-50 border border-light" style="max-height: 160px;">
+            <img src="@ImageUrl" alt="Question Graphic" style="max-height: 160px; object-fit: contain;" />
+        </div>
+    }
+
+    <!-- Options List -->
+    <div class="options-container d-flex flex-column gap-3 mb-6">
+        @for (int i = 0; i < Options.Count; i++)
+        {
+            var opt = Options[i];
+            var isSelected = opt == _selectedOption;
+            var isCorrectAndRevealed = _hasChecked && opt == CorrectOption;
+            var isIncorrectAndSelected = _hasChecked && isSelected && opt != CorrectOption;
+
+            <div class="option-row @(isSelected ? "selected" : "") @(isCorrectAndRevealed ? "correct" : "") @(isIncorrectAndSelected ? "incorrect" : "") @(_hasChecked ? "disabled" : "")"
+                 @onclick="() => SelectOption(opt)">
+                <div class="option-letter font-outfit">@((char)('A' + i))</div>
+                <div class="option-text flex-grow-1">@opt</div>
+                @if (isCorrectAndRevealed)
+                {
+                    <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Medium" />
+                }
+                else if (isIncorrectAndSelected)
+                {
+                    <MudIcon Icon="@Icons.Material.Filled.Error" Color="Color.Error" Size="Size.Medium" />
+                }
+            </div>
+        }
+    </div>
+
+    <!-- Actions Panel -->
+    <div class="actions-panel">
+        @if (!_hasChecked)
+        {
+            <MudButton Variant="Variant.Filled" 
+                       Color="Color.Primary" 
+                       Class="w-full py-3 rounded-xl fw-bold" 
+                       Disabled="@(string.IsNullOrEmpty(_selectedOption))"
+                       OnClick="CheckAnswer">
+                @Loc["quiz_check_answer"]
+            </MudButton>
+        }
+        else
+        {
+            <!-- Feedbacks banner -->
+            @if (_isCorrect)
+            {
+                <div class="feedback-banner correct-banner mb-4 pa-3 rounded-xl d-flex align-center gap-3">
+                    <span style="font-size: 1.5rem;">🎉</span>
+                    <div>
+                        <MudText Typo="Typo.subtitle2" Class="fw-bold text-success font-outfit">@Loc["quiz_correct_title"]</MudText>
+                        <MudText Typo="Typo.caption" Class="text-success">@Loc.Get("quiz_correct_reward", XpReward)</MudText>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="feedback-banner incorrect-banner mb-4 pa-3 rounded-xl d-flex align-center gap-3">
+                    <span style="font-size: 1.5rem;">🐦</span>
+                    <div class="flex-grow-1">
+                        <MudText Typo="Typo.subtitle2" Class="fw-bold text-danger font-outfit">@Loc["quiz_incorrect_title"]</MudText>
+                        <MudText Typo="Typo.caption" Class="text-danger d-block">@ExplanationAnalogy</MudText>
+                    </div>
+                </div>
+            }
+
+            <MudButton Variant="Variant.Filled" 
+                       Color="@(_isCorrect ? Color.Success : Color.Secondary)" 
+                       Class="w-full py-3 rounded-xl fw-bold" 
+                       OnClick="NextQuestion">
+                @Loc["quiz_continue"]
+            </MudButton>
+        }
+    </div>
+</div>
+
+<style>
+    .quiz-card {
+        border: 2px solid #e2e8f0;
+        max-width: 420px;
+        margin: 0 auto;
+    }
+    
+    .option-row {
+        display: flex;
+        align-items: center;
+        padding: 12px 16px;
+        border: 2px solid #e2e8f0;
+        border-radius: 16px;
+        cursor: pointer;
+        transition: all 0.15s ease-in-out;
+        user-select: none;
+    }
+    
+    .option-row:hover:not(.disabled) {
+        border-color: #0ea5e9;
+        background-color: #f0fdfa;
+        transform: translateY(-1px);
+    }
+    
+    .option-row.selected {
+        border-color: #0ea5e9;
+        background-color: #e0f2fe;
+        box-shadow: 0 4px 6px -1px rgba(14,165,233,0.1);
+    }
+    
+    .option-row.correct {
+        border-color: #10b981;
+        background-color: #ecfdf5;
+    }
+    
+    .option-row.incorrect {
+        border-color: #f43f5e;
+        background-color: #fff1f2;
+    }
+    
+    .option-row.disabled {
+        cursor: not-allowed;
+    }
+    
+    .option-letter {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background-color: #f1f5f9;
+        color: #475569;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        margin-right: 12px;
+        font-size: 0.85rem;
+    }
+    
+    .option-row.selected .option-letter {
+        background-color: #0ea5e9;
+        color: #ffffff;
+    }
+    
+    .option-row.correct .option-letter {
+        background-color: #10b981;
+        color: #ffffff;
+    }
+    
+    .option-row.incorrect .option-letter {
+        background-color: #f43f5e;
+        color: #ffffff;
+    }
+    
+    .option-text {
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: #0f172a;
+    }
+    
+    .w-full { width: 100%; }
+    .fw-bold { font-weight: 700; }
+    .text-navy { color: #0f172a !important; }
+    
+    .feedback-banner {
+        border: 1px solid;
+    }
+    .correct-banner {
+        background-color: #ecfdf5;
+        border-color: #a7f3d0;
+    }
+    .incorrect-banner {
+        background-color: #fff1f2;
+        border-color: #fecdd3;
+    }
+    .text-success { color: #065f46 !important; }
+    .text-danger { color: #9f1239 !important; }
+</style>
+
+@code {
+    [Inject] private SoundFxService SoundFx { get; set; } = default!;
+
+    [Parameter] public string QuestionText { get; set; } = "Question goes here?";
+    [Parameter] public List<string> Options { get; set; } = new();
+    [Parameter] public string CorrectOption { get; set; } = "";
+    [Parameter] public string ImageUrl { get; set; } = "";
+    [Parameter] public string ExplanationAnalogy { get; set; } = "Remember: left side of the boat has 4 letters just like 'port'!";
+    [Parameter] public int XpReward { get; set; } = 15;
+    [Parameter] public EventCallback<bool> OnAnswerSubmitted { get; set; }
+
+    private string _selectedOption = "";
+    private bool _hasChecked = false;
+    private bool _isCorrect = false;
+
+    private async Task SelectOption(string option)
+    {
+        if (_hasChecked) return;
+        _selectedOption = option;
+        await SoundFx.PlayClickAsync();
+    }
+
+    private async Task CheckAnswer()
+    {
+        if (string.IsNullOrEmpty(_selectedOption) || _hasChecked) return;
+        
+        _hasChecked = true;
+        _isCorrect = _selectedOption == CorrectOption;
+
+        if (_isCorrect)
+            await SoundFx.PlayCorrectAsync();
+        else
+            await SoundFx.PlayWrongAsync();
+    }
+
+    private async Task NextQuestion()
+    {
+        await SoundFx.PlayClickAsync();
+        await OnAnswerSubmitted.InvokeAsync(_isCorrect);
+        
+        _selectedOption = "";
+        _hasChecked = false;
+        _isCorrect = false;
+    }
+}

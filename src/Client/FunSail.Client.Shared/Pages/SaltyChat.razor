@@ -1,0 +1,320 @@
+@page "/chat"
+@layout MainLayout
+@implements IDisposable
+@inject UserStateStore StateStore
+@inject SoundFxService SoundFx
+@inject ISnackbar Snackbar
+
+<div class="chat-page-container">
+    <!-- AI Coach Avatar Header -->
+    <div class="salty-header-card pa-3 px-4 d-flex align-center gap-3">
+        <SaltyMascot Mood="@(_isThinking ? "thinking" : "happy")" SizePx="52" />
+        <div>
+            <div class="d-flex align-center gap-2">
+                <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">@Loc["chat_header_title"]</MudText>
+                <MudBadge Dot="true" Color="Color.Success" Overlap="true" Class="ml-1" />
+            </div>
+            <MudText Typo="Typo.caption" Class="text-secondary">@Loc["chat_header_subtitle"]</MudText>
+        </div>
+    </div>
+
+    <!-- Message Logs -->
+    <div class="message-logs pa-4 flex-grow-1" id="chatLogs">
+        @foreach (var msg in _messages)
+        {
+            <div class="chat-bubble-wrapper @(msg.SenderRole == "User" ? "user-bubble" : "salty-bubble")">
+                @if (msg.SenderRole == "Salty")
+                {
+                    <span class="bubble-icon">🐦</span>
+                }
+                <div class="bubble-body shadow-sm">
+                    <MudText Typo="Typo.body2">@((MarkupString)msg.MessageText)</MudText>
+                    <MudText Typo="Typo.caption" Class="bubble-time">@msg.CreatedAt.ToString("HH:mm")</MudText>
+                </div>
+            </div>
+        }
+
+        @if (_isThinking)
+        {
+            <div class="chat-bubble-wrapper salty-bubble">
+                <span class="bubble-icon">🐦</span>
+                <div class="bubble-body thinking-bubble shadow-sm">
+                    <div class="dot-flashing"></div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Suggested Quick Prompts (always handy horizontal strip) -->
+    <div class="suggestions-panel px-3 py-2 bg-white border-t border-light">
+        <MudText Typo="Typo.caption" Class="fw-bold text-secondary mb-1 d-block">@Loc["chat_try_asking"]</MudText>
+        <div class="d-flex gap-2 overflow-x-auto pb-1" style="scrollbar-width: none;">
+            @foreach (var hint in GetQuickSuggestions())
+            {
+                <button class="hint-chip" style="white-space: nowrap; flex-shrink: 0;" @onclick="() => AskSuggestion(hint)">@hint</button>
+            }
+        </div>
+    </div>
+
+    <!-- Input Field -->
+    <div class="input-panel border-t border-light pa-3 bg-white">
+        <div class="d-flex align-center gap-2">
+            <MudTextField @bind-Value="_inputText" Placeholder="@Loc["chat_input_placeholder"]" Variant="Variant.Outlined" Margin="Margin.Dense" Class="flex-grow-1" OnAdornmentClick="SendMessage" Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Send" AdornmentColor="Color.Primary" KeyDownPreventDefault="false" OnKeyDown="OnInputKeyDown" />
+        </div>
+    </div>
+</div>
+
+<style>
+    .chat-page-container {
+        display: flex;
+        flex-direction: column;
+        height: calc(100vh - 134px);
+    }
+    .salty-header-card {
+        background: #ffffff;
+        border-bottom: 1px solid #e0f2fe;
+    }
+    .salty-avatar {
+        font-size: 2.2rem;
+        background: #e0f2fe;
+        border-radius: 50%;
+        width: 50px;
+        height: 50px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid #0ea5e9;
+    }
+
+    /* Message Scroller */
+    .message-logs {
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        background-color: #f8fafc;
+    }
+    .chat-bubble-wrapper {
+        display: flex;
+        gap: 8px;
+        max-width: 85%;
+        align-items: flex-end;
+    }
+    .chat-bubble-wrapper.user-bubble {
+        align-self: flex-end;
+        flex-direction: row-reverse;
+    }
+    .chat-bubble-wrapper.salty-bubble {
+        align-self: flex-start;
+    }
+    .bubble-icon {
+        font-size: 1.5rem;
+        margin-bottom: 4px;
+    }
+    .bubble-body {
+        border-radius: 16px;
+        padding: 10px 14px;
+        position: relative;
+    }
+    .user-bubble .bubble-body {
+        background-color: #0ea5e9;
+        color: #ffffff;
+        border-bottom-right-radius: 4px;
+    }
+    .salty-bubble .bubble-body {
+        background-color: #ffffff;
+        color: #0f172a;
+        border-bottom-left-radius: 4px;
+        border: 1px solid #e2e8f0;
+    }
+    .bubble-time {
+        display: block;
+        text-align: right;
+        margin-top: 4px;
+        font-size: 0.65rem;
+        opacity: 0.7;
+    }
+
+    /* Suggested Chips */
+    .hint-chip {
+        border: 1px solid #cbd5e1;
+        border-radius: 20px;
+        padding: 6px 12px;
+        background: #ffffff;
+        font-size: 0.8rem;
+        font-family: 'Inter', sans-serif;
+        color: #334155;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .hint-chip:hover {
+        border-color: #0ea5e9;
+        color: #0ea5e9;
+        background-color: #f0fdfa;
+    }
+
+    /* Thinking indicator */
+    .thinking-bubble {
+        padding: 16px 20px;
+    }
+    .dot-flashing {
+        position: relative;
+        width: 6px;
+        height: 6px;
+        border-radius: 5px;
+        background-color: #0ea5e9;
+        color: #0ea5e9;
+        animation: dot-flashing 1s infinite linear alternate;
+        animation-delay: 0.5s;
+    }
+    .dot-flashing::before, .dot-flashing::after {
+        content: "";
+        display: inline-block;
+        position: absolute;
+        top: 0;
+    }
+    .dot-flashing::before {
+        left: -12px;
+        width: 6px;
+        height: 6px;
+        border-radius: 5px;
+        background-color: #0ea5e9;
+        color: #0ea5e9;
+        animation: dot-flashing 1s infinite linear alternate;
+        animation-delay: 0s;
+    }
+    .dot-flashing::after {
+        left: 12px;
+        width: 6px;
+        height: 6px;
+        border-radius: 5px;
+        background-color: #0ea5e9;
+        color: #0ea5e9;
+        animation: dot-flashing 1s infinite linear alternate;
+        animation-delay: 1s;
+    }
+    @@keyframes dot-flashing {
+        0% { background-color: #0ea5e9; }
+        50%, 100% { background-color: #cbd5e1; }
+    }
+</style>
+
+@code {
+    private List<ChatMessageDto> _messages = new();
+    private string _inputText = string.Empty;
+    private bool _isThinking = false;
+
+    protected override void OnInitialized()
+    {
+        Loc.OnChange += OnLanguageChanged;
+        ResetChat();
+    }
+
+    public void Dispose()
+    {
+        Loc.OnChange -= OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged()
+    {
+        if (_messages.Count > 0 && _messages[0].SenderRole == "Salty")
+        {
+            _messages[0].MessageText = Loc["chat_welcome_msg"];
+        }
+        StateHasChanged();
+    }
+
+    private void ResetChat()
+    {
+        _messages.Clear();
+        _messages.Add(new ChatMessageDto()
+        {
+            MessageId = Guid.NewGuid(),
+            SenderRole = "Salty",
+            MessageText = Loc["chat_welcome_msg"],
+            CreatedAt = DateTime.UtcNow
+        });
+    }
+
+    private List<string> GetQuickSuggestions()
+    {
+        if (Loc.CurrentLanguage == "tr")
+        {
+            return new List<string>
+            {
+                "İskele ve Sancak nedir? ⛵",
+                "Tramola ve Kavança farkı? 🔄",
+                "Denizde geçiş üstünlüğü? 🧭",
+                "Hangi bağları bilmeliyim? 🪢",
+                "Koyda nasıl demir atılır? ⚓",
+                "Deniz tutmasına ne iyi gelir? 🌊"
+            };
+        }
+        else
+        {
+            return new List<string>
+            {
+                "Port vs Starboard trick? ⛵",
+                "Tacking vs Jibing? 🔄",
+                "Right of way rules? 🧭",
+                "Essential sailing knots? 🪢",
+                "How do I drop anchor? ⚓",
+                "Tips for seasickness? 🌊"
+            };
+        }
+    }
+
+    private async Task OnInputKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await SendMessage();
+        }
+    }
+
+    private async Task AskSuggestion(string text)
+    {
+        _inputText = text;
+        await SendMessage();
+    }
+
+    private async Task SendMessage()
+    {
+        if (string.IsNullOrWhiteSpace(_inputText)) return;
+
+        await SoundFx.PlayClickAsync();
+        var userQuery = _inputText;
+        _inputText = string.Empty;
+
+        _messages.Add(new ChatMessageDto()
+        {
+            MessageId = Guid.NewGuid(),
+            SenderRole = "User",
+            MessageText = userQuery,
+            CreatedAt = DateTime.UtcNow
+        });
+
+        _isThinking = true;
+        StateHasChanged();
+
+        await Task.Delay(750);
+
+        var replyText = Loc.GenerateSaltyReply(userQuery);
+
+        _isThinking = false;
+        await SoundFx.PlayCorrectAsync();
+
+        _messages.Add(new ChatMessageDto()
+        {
+            MessageId = Guid.NewGuid(),
+            SenderRole = "Salty",
+            MessageText = replyText,
+            CreatedAt = DateTime.UtcNow
+        });
+
+        StateStore.RecordSaltyChat();
+        Snackbar.Add(Loc["chat_snackbar_xp"], Severity.Info);
+
+        StateHasChanged();
+    }
+}

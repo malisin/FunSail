@@ -1,0 +1,6 @@
+@FunSail.Server.API_HostAddress = http://localhost:5289
+
+GET {{FunSail.Server.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

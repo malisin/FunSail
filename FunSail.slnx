@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Client/">
+    <Project Path="src/Client/FunSail.Client.Mobile/FunSail.Client.Mobile.csproj" />
+    <Project Path="src/Client/FunSail.Client.Shared/FunSail.Client.Shared.csproj" />
+  </Folder>
+  <Folder Name="/src/Server/">
+    <Project Path="src/Server/FunSail.Server.API/FunSail.Server.API.csproj" />
+    <Project Path="src/Server/FunSail.Server.Core/FunSail.Server.Core.csproj" />
+    <Project Path="src/Server/FunSail.Server.Infrastructure/FunSail.Server.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Shared/">
+    <Project Path="src/Shared/FunSail.Shared.Contracts/FunSail.Shared.Contracts.csproj" />
+  </Folder>
+</Solution>

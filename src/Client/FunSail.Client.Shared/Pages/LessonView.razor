@@ -1,0 +1,351 @@
+@page "/lesson/{NodeIndex:int}"
+@layout MainLayout
+@implements IDisposable
+@inject UserStateStore StateStore
+@inject SoundFxService SoundFx
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<ConfettiBurst Active="@(_currentStep > _currentLesson.Questions.Count && !_isGameOver)" />
+
+<div class="lesson-view-container pa-4">
+    @if (_isGameOver)
+    {
+        <!-- Game Over / Retake Screen -->
+        <div class="status-card text-center pa-6 rounded-2xl bg-white shadow-sm mt-6">
+            <div class="d-flex justify-center mb-4">
+                <SaltyMascot Mood="sad" SizePx="108" />
+            </div>
+            <MudText Typo="Typo.h5" Class="fw-bold text-navy font-outfit mb-2">@Loc["lesson_game_over_title"]</MudText>
+            <MudText Typo="Typo.body2" Class="text-secondary mb-6">
+                @((MarkupString)Loc["lesson_game_over_desc"])
+            </MudText>
+
+            <div class="d-flex flex-column gap-3">
+                <button class="fun-btn fun-btn-primary w-full" @onclick="RestartLesson">
+                    @Loc["lesson_game_over_try_again"]
+                </button>
+                <button class="fun-btn fun-btn-light w-full" @onclick="ReturnToMap">
+                    @Loc["lesson_game_over_back"]
+                </button>
+            </div>
+        </div>
+    }
+    else if (_currentStep == 0)
+    {
+        <!-- Step 0: Illustrated Lesson Reading Slide -->
+        <div class="lesson-card-holder pa-5 rounded-2xl bg-white shadow-sm">
+            <div class="d-flex justify-space-between align-center mb-3">
+                <button class="back-mini-btn" @onclick="ReturnToMap">← @(Loc.CurrentLanguage == "tr" ? "Harita" : "Map")</button>
+                <span class="lesson-step-pill">📚 1 / @(_currentLesson.Questions.Count + 1)</span>
+            </div>
+
+            <div class="d-flex align-center gap-3 mb-4">
+                <div class="lesson-emoji-box">@_currentLesson.ContentEmoji</div>
+                <div>
+                    <MudText Typo="Typo.caption" Class="text-primary fw-bold text-transform-uppercase">@_currentLesson.Title</MudText>
+                    <MudText Typo="Typo.h6" Class="fw-bold text-navy font-outfit">@_currentLesson.ContentTitle</MudText>
+                </div>
+            </div>
+
+            <hr class="divider mb-4" />
+
+            <div class="lesson-content-body text-secondary mb-4">
+                @((MarkupString)_currentLesson.ContentMarkdown)
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(_currentLesson.KeyTakeaway))
+            {
+                <div class="golden-note-box pa-3 rounded-xl mb-5 d-flex align-center gap-3">
+                    <SaltyMascot Mood="cool" SizePx="46" />
+                    <div>
+                        <div class="golden-note-title">⭐ @Loc["lesson_takeaway_title"]</div>
+                        <div class="golden-note-text">@_currentLesson.KeyTakeaway</div>
+                    </div>
+                </div>
+            }
+
+            <button class="fun-btn fun-btn-primary w-full" @onclick="StartQuiz">
+                @Loc["lesson_ready_quiz"]
+            </button>
+        </div>
+    }
+    else if (_currentStep <= _currentLesson.Questions.Count)
+    {
+        <!-- Steps 1 to N: Interactive Quiz Questions -->
+        var questionIndex = _currentStep - 1;
+        var question = _currentLesson.Questions[questionIndex];
+
+        <div class="d-flex flex-column w-full" style="max-width: 420px; margin: 0 auto;">
+            <div class="d-flex justify-space-between align-center mb-4 px-1">
+                <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Color="Color.Secondary" OnClick="ReturnToMap" />
+
+                <div class="flex-grow-1 mx-3">
+                    <MudProgressLinear Value="@QuizProgressPercentage" Color="Color.Primary" Style="height: 11px;" Class="rounded-pill" />
+                </div>
+
+                <div class="d-flex align-center gap-1">
+                    @for (int h = 0; h < 3; h++)
+                    {
+                        if (h < _hearts)
+                        {
+                            <MudIcon Icon="@Icons.Material.Filled.Favorite" Color="Color.Error" Size="Size.Medium" Class="heart-beat" />
+                        }
+                        else
+                        {
+                            <MudIcon Icon="@Icons.Material.Filled.FavoriteBorder" Color="Color.Secondary" Size="Size.Medium" />
+                        }
+                    }
+                </div>
+            </div>
+
+            <QuizCard QuestionText="@question.QuestionText"
+                      Options="@question.Options"
+                      CorrectOption="@question.CorrectOption"
+                      ImageUrl="@question.ImageUrl"
+                      ExplanationAnalogy="@question.ExplanationAnalogy"
+                      XpReward="@question.XpReward"
+                      OnAnswerSubmitted="OnQuestionAnswered" />
+        </div>
+    }
+    else
+    {
+        <!-- Victory Celebration Screen -->
+        <div class="status-card text-center pa-6 rounded-2xl bg-white shadow-sm mt-6">
+            <div class="d-flex justify-center mb-4">
+                <SaltyMascot Mood="excited" SizePx="110" />
+            </div>
+            <MudText Typo="Typo.h4" Class="fw-bold text-navy font-outfit mb-2">@Loc["lesson_victory_title"]</MudText>
+            <MudText Typo="Typo.body2" Class="text-secondary mb-5">
+                @((MarkupString)Loc["lesson_victory_desc"])
+            </MudText>
+
+            <div class="stats-grid mb-5 pa-4 rounded-xl">
+                <div class="stat-item">
+                    <MudIcon Icon="@Icons.Material.Filled.Stars" Color="Color.Warning" Size="Size.Medium" />
+                    <MudText Typo="Typo.h6" Class="fw-bold font-outfit text-navy">+@(10 + _earnedXp)</MudText>
+                    <MudText Typo="Typo.caption" Class="text-secondary">@Loc["lesson_victory_xp"]</MudText>
+                </div>
+                <div class="stat-item border-l">
+                    <MudIcon Icon="@Icons.Material.Filled.LocalFireDepartment" Color="Color.Error" Size="Size.Medium" />
+                    <MudText Typo="Typo.h6" Class="fw-bold font-outfit text-navy">@Loc.Get("layout_days", Math.Max(1, StateStore.Stats.CurrentStreak))</MudText>
+                    <MudText Typo="Typo.caption" Class="text-secondary">@Loc["lesson_victory_streak"]</MudText>
+                </div>
+            </div>
+
+            <div class="d-flex flex-column gap-3">
+                <button class="fun-btn fun-btn-primary w-full" @onclick="CompleteLessonAndGoSimulator">
+                    @Loc["lesson_victory_sim"]
+                </button>
+                <button class="fun-btn fun-btn-success w-full" @onclick="CompleteLessonAndReturn">
+                    @Loc["lesson_victory_return"]
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+<style>
+    .lesson-view-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100vh;
+        width: 100%;
+        padding-top: calc(16px + env(safe-area-inset-top));
+        padding-bottom: calc(28px + env(safe-area-inset-bottom));
+    }
+    .back-mini-btn {
+        border: 1.5px solid #e2e8f0;
+        background: #f8fafc;
+        border-radius: 99px;
+        padding: 4px 12px;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #475569;
+        cursor: pointer;
+    }
+    .lesson-step-pill {
+        background: #e0f2fe;
+        color: #0369a1;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.75rem;
+        font-weight: 800;
+        padding: 4px 10px;
+        border-radius: 99px;
+    }
+    .lesson-emoji-box {
+        width: 56px;
+        height: 56px;
+        border-radius: 16px;
+        background: #e0f2fe;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        flex-shrink: 0;
+    }
+    .lesson-card-holder, .status-card {
+        width: 100%;
+        max-width: 420px;
+        border: 2px solid #e0f2fe;
+        margin: 0 auto;
+    }
+    .divider {
+        border: 0;
+        height: 1px;
+        background: #e2e8f0;
+    }
+    .lesson-content-body {
+        font-size: 0.94rem;
+        line-height: 1.65;
+    }
+    .lesson-content-body ul {
+        padding-left: 20px;
+        margin-top: 8px;
+        margin-bottom: 8px;
+    }
+    .lesson-content-body li {
+        margin-bottom: 8px;
+    }
+    .golden-note-box {
+        background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+        border: 2px solid #fcd34d;
+    }
+    .golden-note-title {
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.75rem;
+        font-weight: 800;
+        color: #b45309;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    .golden-note-text {
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: #78350f;
+    }
+    .heart-beat {
+        animation: heartBeatPulse 1.2s infinite alternate ease-in-out;
+    }
+    @@keyframes heartBeatPulse {
+        0% { transform: scale(0.92); }
+        100% { transform: scale(1.1); }
+    }
+    .stats-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        background-color: #f8fafc;
+        border: 1.5px solid #e2e8f0;
+    }
+    .stat-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+    .border-l { border-left: 1px solid #e2e8f0; }
+    .text-navy { color: #0f172a !important; }
+    .text-secondary { color: #475569 !important; }
+    .text-primary { color: #0ea5e9 !important; }
+    .fw-bold { font-weight: 700; }
+    .w-full { width: 100%; }
+    .text-transform-uppercase { text-transform: uppercase; letter-spacing: 0.05em; }
+</style>
+
+@code {
+    [Parameter] public int NodeIndex { get; set; }
+
+    private LessonData _currentLesson = new();
+    private int _currentStep = 0;
+    private int _hearts = 3;
+    private bool _isGameOver = false;
+    private int _earnedXp = 0;
+
+    private int QuizProgressPercentage => _currentLesson.Questions.Count > 0
+        ? (int)((double)_currentStep / (_currentLesson.Questions.Count + 1) * 100)
+        : 100;
+
+    protected override void OnInitialized()
+    {
+        Loc.OnChange += OnLanguageChanged;
+        LoadLessonData();
+    }
+
+    private void OnLanguageChanged()
+    {
+        LoadLessonData();
+        StateHasChanged();
+    }
+
+    private void LoadLessonData()
+    {
+        var lessons = Loc.GetLessons();
+        _currentLesson = (NodeIndex >= 0 && NodeIndex < lessons.Count) ? lessons[NodeIndex] : lessons[0];
+    }
+
+    private async Task StartQuiz()
+    {
+        await SoundFx.PlayClickAsync();
+        _currentStep = 1;
+    }
+
+    private async Task OnQuestionAnswered(bool isCorrect)
+    {
+        if (isCorrect)
+        {
+            _earnedXp += 15;
+            Snackbar.Add(Loc["lesson_snackbar_correct"], Severity.Success);
+        }
+        else
+        {
+            _hearts--;
+            Snackbar.Add(Loc["lesson_snackbar_incorrect"], Severity.Error);
+            if (_hearts <= 0)
+            {
+                _isGameOver = true;
+                return;
+            }
+        }
+
+        _currentStep++;
+        if (_currentStep > _currentLesson.Questions.Count)
+        {
+            await SoundFx.PlayVictoryAsync();
+        }
+    }
+
+    private void CompleteLessonAndReturn()
+    {
+        StateStore.CompleteLesson(NodeIndex, 10 + _earnedXp);
+        Navigation.NavigateTo("/");
+    }
+
+    private async Task CompleteLessonAndGoSimulator()
+    {
+        await SoundFx.PlaySplashAsync();
+        StateStore.CompleteLesson(NodeIndex, 10 + _earnedXp);
+        Navigation.NavigateTo($"/simulator/{NodeIndex}");
+    }
+
+    private async Task RestartLesson()
+    {
+        await SoundFx.PlayClickAsync();
+        _currentStep = 0;
+        _hearts = 3;
+        _isGameOver = false;
+        _earnedXp = 0;
+    }
+
+    private void ReturnToMap()
+    {
+        Navigation.NavigateTo("/");
+    }
+
+    public void Dispose()
+    {
+        Loc.OnChange -= OnLanguageChanged;
+    }
+}

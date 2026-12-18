@@ -1,0 +1,298 @@
+@page "/onboarding"
+@layout MainLayout
+@implements IDisposable
+@inject UserStateStore StateStore
+@inject SoundFxService SoundFx
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<ConfettiBurst Active="@_trimCompleted" />
+
+<div class="onboarding-page-container pa-4">
+    <!-- Step Progress Dots -->
+    <div class="d-flex align-center justify-space-between w-full mb-4" style="max-width: 400px;">
+        <div class="d-flex gap-2">
+            @for (int s = 1; s <= 3; s++)
+            {
+                <span class="step-dot @(s <= _step ? "active" : "")"></span>
+            }
+        </div>
+        <!-- Instant Language Switcher for Global App Store / Google Play Users -->
+        <div class="lang-mini-toggle">
+            <button class="@(Loc.CurrentLanguage == "tr" ? "active" : "")" @onclick='() => SetLang("tr")'>🇹🇷 TR</button>
+            <button class="@(Loc.CurrentLanguage == "en" ? "active" : "")" @onclick='() => SetLang("en")'>🇬🇧 EN</button>
+        </div>
+    </div>
+
+    @if (_step == 1)
+    {
+        <!-- Step 1: Welcome Splash -->
+        <div class="welcome-card text-center pa-6">
+            <div class="d-flex justify-center mb-4">
+                <SaltyMascot Mood="excited" SizePx="120" />
+            </div>
+            <span class="brand-badge mb-2">FUNSAIL ACADEMY</span>
+            <MudText Typo="Typo.h4" Class="fw-bold text-navy font-outfit mb-2 mt-2">@Loc["onboarding_title"]</MudText>
+            <MudText Typo="Typo.body1" Class="text-secondary mb-6">@((MarkupString)Loc["onboarding_subtitle"])</MudText>
+
+            <button class="fun-btn fun-btn-primary w-full" style="font-size: 1.02rem; padding: 15px;" @onclick="NextStep">
+                @Loc["onboarding_button_start"]
+            </button>
+        </div>
+    }
+    else if (_step == 2)
+    {
+        <!-- Step 2: Captain Profiling -->
+        <div class="profile-card pa-6">
+            <div class="d-flex align-center gap-3 mb-4">
+                <SaltyMascot Mood="happy" SizePx="56" />
+                <div>
+                    <MudText Typo="Typo.h6" Class="fw-bold text-navy font-outfit">@Loc["onboarding_profile_title"]</MudText>
+                    <MudText Typo="Typo.caption" Class="text-secondary">@Loc["onboarding_profile_subtitle"]</MudText>
+                </div>
+            </div>
+
+            <!-- Captain Name Input -->
+            <div class="mb-4">
+                <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy mb-1">@Loc["onboarding_name_label"]</MudText>
+                <input type="text" class="captain-name-input w-full" placeholder="@Loc["onboarding_name_placeholder"]" @bind="_captainName" maxlength="24" />
+            </div>
+
+            <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy mb-2">@Loc["onboarding_age_question"]</MudText>
+            <div class="d-flex gap-2 mb-5">
+                <button class="age-pill flex-grow-1 @(_selectedAge == "Child" ? "active" : "")" @onclick='() => SelectAge("Child")'>@Loc["onboarding_age_child"]</button>
+                <button class="age-pill flex-grow-1 @(_selectedAge == "Teen" ? "active" : "")" @onclick='() => SelectAge("Teen")'>@Loc["onboarding_age_teen"]</button>
+                <button class="age-pill flex-grow-1 @(_selectedAge == "Adult" ? "active" : "")" @onclick='() => SelectAge("Adult")'>@Loc["onboarding_age_adult"]</button>
+            </div>
+
+            <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy mb-2">@Loc["onboarding_boat_question"]</MudText>
+            <div class="d-flex flex-column gap-2 mb-5">
+                <div class="boat-option @ActiveBoatCss("Dinghy")" @onclick='() => SelectBoat("Dinghy")'>
+                    <span class="option-icon">⛵</span>
+                    <div>
+                        <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy">@Loc["onboarding_boat_dinghy_title"]</MudText>
+                        <MudText Typo="Typo.caption" Class="text-secondary">@Loc["onboarding_boat_dinghy_desc"]</MudText>
+                    </div>
+                </div>
+                <div class="boat-option @ActiveBoatCss("Catamaran")" @onclick='() => SelectBoat("Catamaran")'>
+                    <span class="option-icon">🛥️</span>
+                    <div>
+                        <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy">@Loc["onboarding_boat_catamaran_title"]</MudText>
+                        <MudText Typo="Typo.caption" Class="text-secondary">@Loc["onboarding_boat_catamaran_desc"]</MudText>
+                    </div>
+                </div>
+                <div class="boat-option @ActiveBoatCss("Yacht")" @onclick='() => SelectBoat("Yacht")'>
+                    <span class="option-icon">🚢</span>
+                    <div>
+                        <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy">@Loc["onboarding_boat_yacht_title"]</MudText>
+                        <MudText Typo="Typo.caption" Class="text-secondary">@Loc["onboarding_boat_yacht_desc"]</MudText>
+                    </div>
+                </div>
+            </div>
+
+            <button class="fun-btn fun-btn-primary w-full" disabled="@(!IsProfileValid)" @onclick="NextStep">
+                @Loc["onboarding_button_confirm"]
+            </button>
+        </div>
+    }
+    else if (_step == 3)
+    {
+        <!-- Step 3: Interactive First Sail Trim -->
+        <div class="widget-card pa-4">
+            <div class="d-flex align-center gap-3 mb-3">
+                <SaltyMascot Mood="@(_trimCompleted ? "cool" : "happy")" SizePx="56" />
+                <div>
+                    <MudText Typo="Typo.h6" Class="fw-bold text-navy font-outfit">@Loc["onboarding_challenge_title"]</MudText>
+                    <MudText Typo="Typo.caption" Class="text-secondary">@Loc["onboarding_challenge_desc"]</MudText>
+                </div>
+            </div>
+
+            <WindWidget OnSuccessfulTrim="OnTrimmedSuccess" />
+
+            <div class="mt-5">
+                <button class="fun-btn fun-btn-warning w-full" disabled="@(!_trimCompleted)" @onclick="CompleteOnboarding">
+                    @Loc["onboarding_button_claim"]
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+<style>
+    .onboarding-page-container {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        padding-top: calc(16px + env(safe-area-inset-top));
+        padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    }
+    .step-dot {
+        width: 28px;
+        height: 8px;
+        border-radius: 99px;
+        background: #cbd5e1;
+        transition: all 0.25s ease;
+    }
+    .step-dot.active {
+        background: #0ea5e9;
+        width: 40px;
+    }
+    .lang-mini-toggle {
+        display: flex;
+        background: #ffffff;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 99px;
+        padding: 3px;
+        gap: 3px;
+    }
+    .lang-mini-toggle button {
+        border: none;
+        background: transparent;
+        padding: 4px 10px;
+        border-radius: 99px;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: #64748b;
+        cursor: pointer;
+    }
+    .lang-mini-toggle button.active {
+        background: #0ea5e9;
+        color: #ffffff;
+    }
+    .brand-badge {
+        display: inline-block;
+        background: #e0f2fe;
+        color: #0284c7;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        padding: 4px 12px;
+        border-radius: 99px;
+    }
+    .welcome-card, .profile-card, .widget-card {
+        background: #ffffff;
+        border: 2px solid #e0f2fe;
+        border-radius: 28px;
+        width: 100%;
+        max-width: 400px;
+        box-shadow: 0 12px 24px -6px rgba(2, 132, 199, 0.12);
+    }
+    .captain-name-input {
+        border: 2px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 10px 14px;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: #0f172a;
+        outline: none;
+        background: #f8fafc;
+    }
+    .captain-name-input:focus {
+        border-color: #0ea5e9;
+        background: #ffffff;
+    }
+    .age-pill {
+        border: 2px solid #e2e8f0;
+        border-bottom: 4px solid #cbd5e1;
+        background: #ffffff;
+        border-radius: 14px;
+        padding: 10px 6px;
+        font-family: 'Outfit', sans-serif;
+        font-weight: 700;
+        font-size: 0.85rem;
+        color: #334155;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .age-pill.active {
+        border-color: #0ea5e9;
+        border-bottom-color: #0284c7;
+        background: #e0f2fe;
+        color: #0369a1;
+    }
+    .boat-option {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 12px 14px;
+        border: 2px solid #e2e8f0;
+        border-bottom: 4px solid #cbd5e1;
+        border-radius: 16px;
+        cursor: pointer;
+        transition: all 0.18s ease;
+    }
+    .boat-option.active {
+        border-color: #0ea5e9;
+        border-bottom-color: #0284c7;
+        background-color: #e0f2fe;
+    }
+    .option-icon { font-size: 1.9rem; }
+</style>
+
+@code {
+    private int _step = 1;
+    private string _captainName = string.Empty;
+    private string _selectedAge = "Adult";
+    private string _selectedBoat = "Dinghy";
+    private bool _trimCompleted = false;
+
+    private bool IsProfileValid => !string.IsNullOrEmpty(_selectedAge) && !string.IsNullOrEmpty(_selectedBoat);
+
+    protected override void OnInitialized()
+    {
+        Loc.OnChange += StateHasChanged;
+    }
+
+    private void SetLang(string lang)
+    {
+        Loc.SetLanguage(lang);
+    }
+
+    private async Task NextStep()
+    {
+        await SoundFx.PlayClickAsync();
+        _step++;
+    }
+
+    private async Task SelectAge(string age)
+    {
+        await SoundFx.PlayClickAsync();
+        _selectedAge = age;
+    }
+
+    private async Task SelectBoat(string boat)
+    {
+        await SoundFx.PlayClickAsync();
+        _selectedBoat = boat;
+    }
+
+    private string ActiveBoatCss(string boat) => _selectedBoat == boat ? "active" : "";
+
+    private async Task OnTrimmedSuccess(int xp)
+    {
+        if (!_trimCompleted)
+        {
+            _trimCompleted = true;
+            await SoundFx.PlayVictoryAsync();
+            Snackbar.Add(Loc["onboarding_trim_success"], Severity.Success);
+            StateHasChanged();
+        }
+    }
+
+    private async Task CompleteOnboarding()
+    {
+        await SoundFx.PlaySplashAsync();
+        StateStore.CompleteOnboarding(_selectedAge, _selectedBoat, _captainName);
+        Navigation.NavigateTo("/");
+    }
+
+    public void Dispose()
+    {
+        Loc.OnChange -= StateHasChanged;
+    }
+}

@@ -1,0 +1,552 @@
+@page "/profile"
+@layout MainLayout
+@implements IDisposable
+@inject UserStateStore StateStore
+@inject SoundFxService SoundFx
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<div class="profile-page-container px-4 py-4 pb-20">
+    <!-- Captain Profile Hero Card -->
+    <div class="user-profile-header text-center mb-5 pa-5 rounded-2xl bg-white border border-light shadow-sm">
+        <div class="d-flex justify-center mb-3 position-relative">
+            <SaltyMascot Mood="cool" SizePx="88" />
+            <span class="equipped-boat-pill">@StateStore.GetEquippedSkin().Emoji</span>
+        </div>
+
+        @if (_editingName)
+        {
+            <div class="d-flex gap-2 align-center justify-center mb-2" style="max-width: 280px; width: 100%;">
+                <input type="text" class="name-edit-input flex-grow-1" @bind="_editNameInput" maxlength="24" />
+                <button class="save-mini-btn" @onclick="SaveName">✓</button>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex align-center justify-center gap-1 mb-1">
+                <MudText Typo="Typo.h5" Class="fw-bold text-navy font-outfit">@StateStore.Stats.FirstName @StateStore.Stats.LastName</MudText>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="StartEditName" />
+            </div>
+        }
+
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mb-3">@Loc["profile_member_since"]</MudText>
+        <div class="d-flex justify-center gap-2 flex-wrap">
+            <span class="rank-pill">⚓ @Loc.Get("profile_rank", GetRankTitle())</span>
+            <span class="level-pill">⭐ @Loc.Get("layout_level", StateStore.Stats.CurrentLevel)</span>
+        </div>
+    </div>
+
+    <!-- Stats Matrix Grid -->
+    <div class="stats-grid mb-5">
+        <div class="stat-card">
+            <MudIcon Icon="@Icons.Material.Filled.LocalFireDepartment" Color="Color.Error" Size="Size.Large" />
+            <MudText Typo="Typo.h5" Class="fw-bold text-navy mt-1">@StateStore.Stats.CurrentStreak</MudText>
+            <MudText Typo="Typo.caption" Class="text-secondary">@Loc["profile_current_streak"]</MudText>
+        </div>
+        <div class="stat-card">
+            <MudIcon Icon="@Icons.Material.Filled.Stars" Color="Color.Warning" Size="Size.Large" />
+            <MudText Typo="Typo.h5" Class="fw-bold text-navy mt-1">@StateStore.Stats.TotalXp</MudText>
+            <MudText Typo="Typo.caption" Class="text-secondary">@Loc["profile_total_knots"]</MudText>
+        </div>
+        <div class="stat-card">
+            <MudIcon Icon="@Icons.Material.Filled.EmojiEvents" Color="Color.Success" Size="Size.Large" />
+            <MudText Typo="Typo.h5" Class="fw-bold text-navy mt-1">@_unlockedCount/@_badges.Count</MudText>
+            <MudText Typo="Typo.caption" Class="text-secondary">@Loc["profile_badges_unlocked"]</MudText>
+        </div>
+    </div>
+
+    <!-- Real Shipyard Shop & Boat Skins -->
+    <div class="shop-section bg-white border border-light rounded-2xl pa-4 shadow-sm mb-5">
+        <div class="d-flex justify-space-between align-center mb-3">
+            <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">@Loc["profile_shipyard_title"]</MudText>
+            <span class="knots-balance-pill">⭐ @Loc.Get("profile_knots_available", StateStore.Stats.TotalXp)</span>
+        </div>
+
+        <div class="d-flex flex-column gap-3">
+            <!-- Streak Freeze -->
+            <div class="shop-item">
+                <div class="shop-icon-box bg-ice">🧊</div>
+                <div class="flex-grow-1 mx-3">
+                    <MudText Typo="Typo.body2" Class="fw-bold text-navy">@Loc["profile_streak_freeze_title"]</MudText>
+                    <MudText Typo="Typo.caption" Class="text-secondary">@Loc.Get("profile_streak_freeze_desc", StateStore.StreakFreezes)</MudText>
+                </div>
+                <button class="shop-action-btn buy" @onclick="BuyStreakFreeze">150 XP</button>
+            </div>
+
+            <!-- Unlockable & Equippable Boat Skins -->
+            @foreach (var skin in UserStateStore.AvailableSkins)
+            {
+                var isOwned = StateStore.UnlockedSkins.Contains(skin.Id);
+                var isEquipped = StateStore.EquippedBoatSkin == skin.Id;
+                var skinName = Loc.CurrentLanguage == "tr" ? skin.NameTr : skin.NameEn;
+                var skinDesc = Loc.CurrentLanguage == "tr" ? skin.DescTr : skin.DescEn;
+
+                <div class="shop-item @(isEquipped ? "equipped-item" : "")">
+                    <div class="skin-swatch" style="background: @skin.HullColor; border-color: @skin.HullStroke;">
+                        <span>@skin.Emoji</span>
+                    </div>
+                    <div class="flex-grow-1 mx-3">
+                        <MudText Typo="Typo.body2" Class="fw-bold text-navy">@skinName</MudText>
+                        <MudText Typo="Typo.caption" Class="text-secondary">@skinDesc</MudText>
+                    </div>
+                    @if (isEquipped)
+                    {
+                        <span class="shop-action-btn equipped">@Loc["profile_equipped"]</span>
+                    }
+                    else if (isOwned)
+                    {
+                        <button class="shop-action-btn equip" @onclick="() => HandleSkinAction(skin)">@Loc["profile_equip"]</button>
+                    }
+                    else
+                    {
+                        <button class="shop-action-btn buy" @onclick="() => HandleSkinAction(skin)">@skin.Cost XP</button>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Achievements & Badges List (10 Flip Cards) -->
+    <div class="achievements-section bg-white border border-light rounded-2xl pa-4 shadow-sm mb-5">
+        <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit mb-3">@Loc["profile_badges_title"]</MudText>
+        <div class="badges-layout">
+            @foreach (var badge in _badges)
+            {
+                var isUnlocked = badge.UnlockRule(StateStore);
+                <div class="badge-item @(isUnlocked ? "unlocked" : "locked")" @onclick="() => ToggleBadgeFlip(badge.Code)">
+                    <div class="badge-flipper @(IsFlipped(badge.Code) ? "flipped" : "")">
+                        <div class="badge-front">
+                            <span class="badge-graphic">@badge.Icon</span>
+                            <MudText Typo="Typo.caption" Class="fw-bold text-navy d-block mt-1">@badge.Title</MudText>
+                        </div>
+                        <div class="badge-back">
+                            <MudText Typo="Typo.caption" Class="text-white fw-bold">@badge.Description</MudText>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Language & App Settings -->
+    <div class="language-section bg-white border border-light rounded-2xl pa-4 shadow-sm mb-5">
+        <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit mb-3">⚙️ @Loc["profile_language_setting"]</MudText>
+        <div class="d-flex gap-3 mb-4">
+            <button class="fun-btn @(Loc.CurrentLanguage == "tr" ? "fun-btn-primary" : "fun-btn-light") flex-grow-1" style="padding: 10px;" @onclick='() => ChangeLanguage("tr")'>
+                🇹🇷 Türkçe
+            </button>
+            <button class="fun-btn @(Loc.CurrentLanguage == "en" ? "fun-btn-primary" : "fun-btn-light") flex-grow-1" style="padding: 10px;" @onclick='() => ChangeLanguage("en")'>
+                🇬🇧 English
+            </button>
+        </div>
+
+        <!-- Sound & Haptics Toggle -->
+        <div class="d-flex justify-space-between align-center pa-3 rounded-xl bg-slate-50 border border-light">
+            <div class="d-flex align-center gap-2">
+                <span style="font-size: 1.3rem;">@(StateStore.SoundEnabled ? "🔊" : "🔇")</span>
+                <MudText Typo="Typo.body2" Class="fw-bold text-navy">@Loc["profile_sound_label"]</MudText>
+            </div>
+            <MudSwitch T="bool" Value="@StateStore.SoundEnabled" ValueChanged="OnSoundToggle" Color="Color.Primary" />
+        </div>
+    </div>
+
+    <!-- Safety Disclaimer & Local Data Privacy (App Store / Google Play Compliance) -->
+    <div class="safety-box bg-white border border-light rounded-2xl pa-4 shadow-sm">
+        <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy font-outfit mb-1">🛡️ @Loc["profile_safety_title"]</MudText>
+        <MudText Typo="Typo.caption" Class="text-secondary d-block mb-3" Style="line-height: 1.55;">
+            @Loc["profile_safety_desc"]
+        </MudText>
+        <div class="d-flex flex-column gap-2">
+            <button class="fun-btn fun-btn-light w-full" style="color: #0369a1; border-color: #bae6fd; padding: 10px;" @onclick="OpenPrivacyModal">
+                📄 @(Loc.CurrentLanguage == "tr" ? "Gizlilik Politikası (Tam Metin)" : "Privacy Policy (Full Text)")
+            </button>
+            <button class="fun-btn fun-btn-light w-full" style="color: #be123c; border-color: #fecdd3; padding: 10px;" @onclick="ResetProgress">
+                🗑️ @Loc["profile_reset_btn"]
+            </button>
+        </div>
+    </div>
+</div>
+
+@if (_showPrivacyModal)
+{
+    <div class="privacy-overlay" @onclick="ClosePrivacyModal">
+        <div class="privacy-sheet pa-5" @onclick:stopPropagation>
+            <div class="d-flex justify-space-between align-center mb-3">
+                <MudText Typo="Typo.h6" Class="fw-bold text-navy font-outfit">
+                    🛡️ @(Loc.CurrentLanguage == "tr" ? "Gizlilik Politikası" : "Privacy Policy")
+                </MudText>
+                <MudIconButton Icon="@Icons.Material.Filled.Close" OnClick="ClosePrivacyModal" />
+            </div>
+
+            @if (Loc.CurrentLanguage == "tr")
+            {
+                <div class="privacy-body">
+                    <div class="privacy-highlight mb-3">
+                        FunSail %100 ücretsiz ve reklamsız bir eğitim oyunudur. Kişisel verilerinizi toplamaz, satmaz ve takip etmeyiz.
+                    </div>
+                    <p><b>1. Yerel Kayıt:</b> Kaptan takma adı, XP puanları, tamamlanan adalar, rozetler, tekne görünümleri ve mutfak alışveriş listeniz yalnızca kendi cihazınızda saklanır.</p>
+                    <p><b>2. Harita Görünümü:</b> Dersler, mini oyunlar ve simülatör tamamen çevrimdışı çalışır. Yalnızca <i>Keşfet → Limanlar → Harita</i> sekmesini açarsanız OpenStreetMap üzerinden harita karoları yüklenir.</p>
+                    <p><b>3. Çocuk Güvenliği:</b> Hiçbir yaş grubundan kişisel bilgi toplanmaz (KVKK, GDPR ve COPPA uyumludur).</p>
+                    <p><b>4. Veri Silme:</b> Profil ekranındaki <i>İlerlemeyi Sıfırla</i> butonu ile cihazınızdaki tüm veriyi anında silebilirsiniz.</p>
+                    <p><b>5. Güvenlik Uyarısı:</b> FunSail karada eğitim ve pratik amaçlıdır. Gerçek suda her zaman onaylı can yeleği kullanın ve sertifikalı eğitmenle çalışın.</p>
+                </div>
+            }
+            else
+            {
+                <div class="privacy-body">
+                    <div class="privacy-highlight mb-3">
+                        FunSail is 100% free and ad-free. We do not collect, sell, or track any personal information.
+                    </div>
+                    <p><b>1. On-Device Storage:</b> Your captain nickname, Knots XP, completed islands, badges, boat skins, and galley checklist stay strictly on your own device.</p>
+                    <p><b>2. Map View:</b> Lessons, mini-games, and the 2D simulator run 100% offline. Only the optional <i>Explore → Marinas → Map</i> view fetches map tiles from OpenStreetMap.</p>
+                    <p><b>3. Children's Privacy:</b> Zero personal data is collected from users of any age (COPPA, GDPR & KVKK compliant).</p>
+                    <p><b>4. Data Deletion:</b> Erase all local data anytime via <i>Profile → Reset Progress</i> or by uninstalling the app.</p>
+                    <p><b>5. Safety Notice:</b> FunSail is an educational simulator. Always wear a certified lifejacket and train with a qualified instructor on real water.</p>
+                </div>
+            }
+
+            <button class="fun-btn fun-btn-primary w-full mt-3" @onclick="ClosePrivacyModal">
+                @(Loc.CurrentLanguage == "tr" ? "Anladım ✓" : "Got It ✓")
+            </button>
+        </div>
+    </div>
+}
+
+<style>
+    .profile-page-container {
+        max-width: 440px;
+        margin: 0 auto;
+        font-family: 'Outfit', sans-serif;
+    }
+    .user-profile-header {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        border: 2px solid #e0f2fe !important;
+    }
+    .equipped-boat-pill {
+        position: absolute;
+        bottom: -2px;
+        right: -6px;
+        background: #ffffff;
+        border: 2px solid #0ea5e9;
+        border-radius: 50%;
+        width: 34px;
+        height: 34px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.15rem;
+        box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+    }
+    .name-edit-input {
+        border: 2px solid #0ea5e9;
+        border-radius: 12px;
+        padding: 6px 12px;
+        font-family: 'Outfit', sans-serif;
+        font-weight: 700;
+        color: #0f172a;
+        outline: none;
+    }
+    .save-mini-btn {
+        border: none;
+        background: #10b981;
+        color: #fff;
+        font-weight: 800;
+        border-radius: 10px;
+        padding: 7px 14px;
+        cursor: pointer;
+    }
+    .rank-pill {
+        background: #e0f2fe;
+        color: #0369a1;
+        font-size: 0.76rem;
+        font-weight: 800;
+        padding: 4px 12px;
+        border-radius: 99px;
+    }
+    .level-pill {
+        background: #fef3c7;
+        color: #b45309;
+        font-size: 0.76rem;
+        font-weight: 800;
+        padding: 4px 12px;
+        border-radius: 99px;
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+    }
+    .stat-card {
+        background: #ffffff;
+        border: 2px solid #e2e8f0;
+        border-radius: 18px;
+        padding: 12px 6px;
+        text-align: center;
+    }
+
+    .knots-balance-pill {
+        background: #fef3c7;
+        color: #92400e;
+        font-size: 0.78rem;
+        font-weight: 800;
+        padding: 4px 10px;
+        border-radius: 99px;
+    }
+    .shop-item {
+        display: flex;
+        align-items: center;
+        padding: 11px;
+        border: 2px solid #e2e8f0;
+        border-radius: 16px;
+        background: #f8fafc;
+    }
+    .shop-item.equipped-item {
+        border-color: #10b981;
+        background: #f0fdf4;
+    }
+    .shop-icon-box, .skin-swatch {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.45rem;
+        flex-shrink: 0;
+        border: 2px solid #cbd5e1;
+    }
+    .bg-ice { background: #e0f2fe; border-color: #38bdf8; }
+    .shop-action-btn {
+        border: none;
+        border-radius: 12px;
+        padding: 7px 12px;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.76rem;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    .shop-action-btn.buy {
+        background: #f59e0b;
+        color: #0f172a;
+        box-shadow: 0 3px 0 #b45309;
+    }
+    .shop-action-btn.equip {
+        background: #0ea5e9;
+        color: #ffffff;
+        box-shadow: 0 3px 0 #0284c7;
+    }
+    .shop-action-btn.equipped {
+        background: #d1fae5;
+        color: #047857;
+        cursor: default;
+    }
+
+    .badges-layout {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+    }
+    .badge-item {
+        height: 112px;
+        perspective: 1000px;
+        cursor: pointer;
+    }
+    .badge-flipper {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        transition: transform 0.55s;
+        transform-style: preserve-3d;
+    }
+    .badge-flipper.flipped { transform: rotateY(180deg); }
+    .badge-front, .badge-back {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        backface-visibility: hidden;
+        border-radius: 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 8px;
+        text-align: center;
+    }
+    .badge-front {
+        background: #ffffff;
+        border: 2px solid #e2e8f0;
+    }
+    .badge-back {
+        background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+        color: #ffffff;
+        transform: rotateY(180deg);
+    }
+    .badge-item.locked {
+        opacity: 0.52;
+        filter: grayscale(100%);
+    }
+    .badge-item.unlocked .badge-front {
+        border-color: #38bdf8;
+        background: radial-gradient(circle, #f0fdfa 55%, #e0f2fe 100%);
+    }
+    .badge-graphic { font-size: 2rem; }
+
+    .privacy-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.52);
+        backdrop-filter: blur(4px);
+        z-index: 250;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+    }
+    .privacy-sheet {
+        background: #ffffff;
+        border-top-left-radius: 26px;
+        border-top-right-radius: 26px;
+        width: 100%;
+        max-width: 480px;
+        max-height: 82vh;
+        overflow-y: auto;
+        padding-bottom: calc(20px + env(safe-area-inset-bottom));
+        box-shadow: 0 -10px 25px rgba(0, 0, 0, 0.16);
+    }
+    .privacy-highlight {
+        background: #ecfdf5;
+        border: 1.5px solid #a7f3d0;
+        color: #065f46;
+        padding: 10px 12px;
+        border-radius: 12px;
+        font-size: 0.84rem;
+        font-weight: 700;
+    }
+    .privacy-body p {
+        font-size: 0.84rem;
+        color: #475569;
+        line-height: 1.55;
+        margin-bottom: 10px;
+    }
+</style>
+
+@code {
+    private List<BadgeItem> _badges = new();
+    private int _unlockedCount = 0;
+    private HashSet<string> _flippedBadges = new();
+    private bool _editingName = false;
+    private string _editNameInput = "";
+    private bool _showPrivacyModal = false;
+
+    private async Task OpenPrivacyModal()
+    {
+        await SoundFx.PlayClickAsync();
+        _showPrivacyModal = true;
+    }
+
+    private void ClosePrivacyModal() => _showPrivacyModal = false;
+
+    protected override void OnInitialized()
+    {
+        Loc.OnChange += RefreshData;
+        StateStore.OnChange += RefreshData;
+        RefreshData();
+    }
+
+    private void RefreshData()
+    {
+        _badges = Loc.GetBadges();
+        _unlockedCount = _badges.Count(b => b.UnlockRule(StateStore));
+        InvokeAsync(StateHasChanged);
+    }
+
+    private string GetRankTitle() => Loc.GetRank(StateStore.Stats.CurrentLevel);
+
+    private void StartEditName()
+    {
+        _editNameInput = $"{StateStore.Stats.FirstName} {StateStore.Stats.LastName}".Trim();
+        _editingName = true;
+    }
+
+    private async Task SaveName()
+    {
+        await SoundFx.PlayClickAsync();
+        var parts = _editNameInput.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length > 0)
+        {
+            StateStore.UpdateCaptainName(parts[0], parts.Length > 1 ? parts[1] : "");
+        }
+        _editingName = false;
+    }
+
+    private async Task ChangeLanguage(string lang)
+    {
+        await SoundFx.PlayClickAsync();
+        Loc.SetLanguage(lang);
+    }
+
+    private void OnSoundToggle(bool enabled)
+    {
+        StateStore.SetSoundEnabled(enabled);
+    }
+
+    private async Task ToggleBadgeFlip(string code)
+    {
+        await SoundFx.PlayClickAsync();
+        if (!_flippedBadges.Remove(code))
+            _flippedBadges.Add(code);
+    }
+
+    private bool IsFlipped(string code) => _flippedBadges.Contains(code);
+
+    private async Task BuyStreakFreeze()
+    {
+        if (StateStore.PurchaseStreakFreeze(150))
+        {
+            await SoundFx.PlayCorrectAsync();
+            Snackbar.Add(Loc.Get("profile_purchase_success", Loc["profile_streak_freeze_title"]), Severity.Success);
+        }
+        else
+        {
+            await SoundFx.PlayWrongAsync();
+            Snackbar.Add(Loc["profile_purchase_insufficient"], Severity.Error);
+        }
+    }
+
+    private async Task HandleSkinAction(BoatSkinInfo skin)
+    {
+        var name = Loc.CurrentLanguage == "tr" ? skin.NameTr : skin.NameEn;
+        bool wasOwned = StateStore.UnlockedSkins.Contains(skin.Id);
+
+        if (StateStore.PurchaseOrEquipSkin(skin.Id))
+        {
+            await SoundFx.PlayCorrectAsync();
+            var msg = wasOwned
+                ? Loc.Get("profile_skin_equipped", name)
+                : Loc.Get("profile_purchase_success", name);
+            Snackbar.Add(msg, Severity.Success);
+        }
+        else
+        {
+            await SoundFx.PlayWrongAsync();
+            Snackbar.Add(Loc["profile_purchase_insufficient"], Severity.Error);
+        }
+    }
+
+    private async Task ResetProgress()
+    {
+        await SoundFx.PlayClickAsync();
+        StateStore.ResetAllProgress();
+        Snackbar.Add(Loc["profile_reset_confirm"], Severity.Info);
+        Navigation.NavigateTo("/onboarding");
+    }
+
+    public void Dispose()
+    {
+        Loc.OnChange -= RefreshData;
+        StateStore.OnChange -= RefreshData;
+    }
+}

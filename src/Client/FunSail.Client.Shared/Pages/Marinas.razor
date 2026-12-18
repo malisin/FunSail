@@ -1,0 +1,668 @@
+@page "/marinas"
+@layout MainLayout
+@implements IDisposable
+@inject MarinaService MarinaService
+@inject IJSRuntime JSRuntime
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<div class="marinas-page-container px-4 py-4">
+    <!-- Screen Header -->
+    <div class="d-flex align-center gap-3 py-4 mb-4 mud-theme-primary rounded-xl px-4 text-white shadow-sm w-full">
+        <span style="font-size: 2.5rem;">⚓</span>
+        <div>
+            <MudText Typo="Typo.h6" Class="fw-bold font-outfit">@Loc["marinas_title"]</MudText>
+            <MudText Typo="Typo.caption">@Loc["marinas_subtitle"]</MudText>
+        </div>
+    </div>
+
+    <!-- Search & Layout Mode Selector -->
+    <div class="search-layout-row d-flex flex-column gap-3 mb-4 w-full">
+        <!-- Custom Rounded Search Bar -->
+        <div class="search-input-wrapper">
+            <MudTextField T="string" 
+                          Value="@_searchQuery" 
+                          ValueChanged="OnSearchChanged"
+                          Placeholder="@Loc["marinas_search_placeholder"]" 
+                          Adornment="Adornment.Start" 
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          AdornmentColor="Color.Primary" 
+                          Variant="Variant.Outlined" 
+                          Margin="Margin.Dense"
+                          Class="bg-white rounded-xl text-navy font-outfit" />
+        </div>
+
+        <!-- Category Chip Scrollbar & View Toggle -->
+        <div class="d-flex align-center justify-space-between w-full gap-2">
+            <!-- Scrollable Categories -->
+            <div class="categories-scroll flex-grow-1 d-flex gap-2 py-1 overflow-x-auto" style="scrollbar-width: none;">
+                @foreach (var cat in _categories)
+                {
+                    var isSelected = _selectedCategory == cat.Key;
+                    <button class="category-chip @(isSelected ? "active" : "")" @onclick="() => OnCategorySelected(cat.Key)">
+                        @cat.Value
+                    </button>
+                }
+            </div>
+
+            <!-- View Layout Toggle Button -->
+            <div class="view-toggle-pill d-flex bg-white border border-light rounded-xl p-1">
+                <button class="toggle-btn @(!_isMapView ? "active" : "")" @onclick="() => SetMapView(false)">
+                    <MudIcon Icon="@Icons.Material.Filled.List" Size="Size.Small" />
+                </button>
+                <button class="toggle-btn @(_isMapView ? "active" : "")" @onclick="() => SetMapView(true)">
+                    <MudIcon Icon="@Icons.Material.Filled.Map" Size="Size.Small" />
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN BODY VIEWS -->
+    @if (!_isMapView)
+    {
+        <!-- LIST VIEW -->
+        <div class="marinas-list d-flex flex-column gap-4 pb-16">
+            @if (_filteredMarinas.Count == 0)
+            {
+                <div class="text-center py-8">
+                    <span style="font-size: 3rem;">🔍</span>
+                    <MudText Typo="Typo.body2" Class="text-secondary mt-2">Sonuç bulunamadı / No results found.</MudText>
+                </div>
+            }
+            else
+            {
+                @foreach (var marina in _filteredMarinas)
+                {
+                    <div class="marina-card bg-white border border-light rounded-2xl pa-4 shadow-sm hover-scale-card">
+                        <div class="d-flex justify-space-between align-start mb-2">
+                            <div>
+                                <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">@marina.Name</MudText>
+                                <MudText Typo="Typo.caption" Class="text-secondary">📍 @marina.City, @marina.Country</MudText>
+                            </div>
+                            <span class="category-badge @marina.Category.ToLowerInvariant()">
+                                @GetLocalizedCategory(marina.Category)
+                            </span>
+                        </div>
+
+                        <!-- Info grid (draft, berths) -->
+                        <div class="marina-grid-specs d-flex gap-4 my-3 py-2 border-y border-light">
+                            <div class="flex-grow-1 text-center">
+                                <MudText Typo="Typo.caption" Class="text-secondary d-block">📐 @Loc["marinas_max_draft"]</MudText>
+                                <MudText Typo="Typo.body2" Class="fw-bold text-navy">@marina.MaxDraft.ToString("0.0") m</MudText>
+                            </div>
+                            <div class="flex-grow-1 text-center" style="border-left: 1px solid #f1f5f9;">
+                                <MudText Typo="Typo.caption" Class="text-secondary d-block">⚓ @Loc["marinas_capacity"]</MudText>
+                                <MudText Typo="Typo.body2" Class="fw-bold text-navy">@marina.Capacity</MudText>
+                            </div>
+                        </div>
+
+                        <!-- Card Action Buttons -->
+                        <div class="d-flex gap-3 justify-end mt-2">
+                            <MudButton Variant="Variant.Outlined" 
+                                       Color="Color.Primary" 
+                                       Size="Size.Small" 
+                                       StartIcon="@Icons.Material.Filled.Map" 
+                                       Class="rounded-lg font-outfit"
+                                       OnClick="() => ShowOnMap(marina)">
+                                @Loc["marinas_show_on_map"]
+                            </MudButton>
+                            <MudButton Variant="Variant.Filled" 
+                                       Color="Color.Primary" 
+                                       Size="Size.Small" 
+                                       StartIcon="@Icons.Material.Filled.Info" 
+                                       Class="rounded-lg font-outfit"
+                                       OnClick="() => SelectMarina(marina)">
+                                @Loc["marinas_details"]
+                            </MudButton>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    }
+    else
+    {
+        <!-- MAP VIEW -->
+        <div class="map-view-container w-full relative pb-16">
+            <div id="leaflet-map" class="shadow-sm" style="height: calc(100vh - 280px); width: 100%; border-radius: 20px; border: 2px solid #e0f2fe; z-index: 1;"></div>
+            
+            @if (!_mapLoadedSuccessfully)
+            {
+                <div class="map-offline-overlay d-flex flex-column align-center justify-center pa-6">
+                    <span style="font-size: 3rem;">📶</span>
+                    <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy text-center mt-2">
+                        Harita yüklenemedi / Map unavailable
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="text-secondary text-center mt-1">
+                        İnternet bağlantısını kontrol edin. Marina listesinden devam edebilirsiniz.
+                    </MudText>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Class="mt-3 rounded-lg" OnClick="() => SetMapView(false)">
+                        @Loc["marinas_list_view"]
+                    </MudButton>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<!-- DETAILS DRAWER OVERLAY -->
+@if (_selectedMarina != null)
+{
+    <div class="drawer-overlay" @onclick="CloseDrawer">
+        <div class="drawer-sheet pa-6" @onclick:stopPropagation>
+            <!-- Close button & title -->
+            <div class="d-flex justify-space-between align-start mb-4">
+                <div>
+                    <span class="category-badge @_selectedMarina.Category.ToLowerInvariant() mb-1">
+                        @GetLocalizedCategory(_selectedMarina.Category)
+                    </span>
+                    <MudText Typo="Typo.h5" Class="fw-bold text-navy font-outfit">@_selectedMarina.Name</MudText>
+                    <MudText Typo="Typo.subtitle2" Class="text-secondary">📍 @_selectedMarina.City, @_selectedMarina.Country</MudText>
+                </div>
+                <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Default" OnClick="CloseDrawer" />
+            </div>
+
+            <!-- Description -->
+            <div class="mb-4">
+                <MudText Typo="Typo.body2" Class="text-secondary" Style="line-height: 1.6; font-style: italic;">
+                    "@_selectedMarina.GetDescription(Loc.CurrentLanguage)"
+                </MudText>
+            </div>
+
+            <!-- Specifications Section -->
+            <div class="drawer-section mb-4">
+                <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy font-outfit mb-2">📋 @Loc["marinas_specs"]</MudText>
+                <div class="d-flex gap-3 bg-light-gray pa-3 rounded-xl">
+                    <div class="flex-grow-1 text-center">
+                        <MudText Typo="Typo.caption" Class="text-secondary d-block">📐 @Loc["marinas_max_draft"]</MudText>
+                        <MudText Typo="Typo.body1" Class="fw-bold text-navy">@_selectedMarina.MaxDraft.ToString("0.0") m</MudText>
+                    </div>
+                    <div class="flex-grow-1 text-center" style="border-left: 1px solid #cbd5e1;">
+                        <MudText Typo="Typo.caption" Class="text-secondary d-block">⚓ @Loc["marinas_capacity"]</MudText>
+                        <MudText Typo="Typo.body1" Class="fw-bold text-navy">@_selectedMarina.Capacity</MudText>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Contacts Section -->
+            <div class="drawer-section mb-4">
+                <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy font-outfit mb-2">📞 @Loc["marinas_contact"]</MudText>
+                <div class="d-flex flex-column gap-2">
+                    <!-- VHF Radio channel -->
+                    <div class="contact-row d-flex align-center justify-space-between bg-white border border-light pa-2 rounded-xl">
+                        <div class="d-flex align-center gap-2">
+                            <span style="font-size: 1.25rem;">📻</span>
+                            <div>
+                                <MudText Typo="Typo.caption" Class="text-secondary d-block">@Loc["marinas_vhf"]</MudText>
+                                <MudText Typo="Typo.body2" Class="fw-bold text-navy">Kanal / Ch @_selectedMarina.VhfChannel</MudText>
+                            </div>
+                        </div>
+                        <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick='() => CopyText(_selectedMarina.VhfChannel, Loc["marinas_vhf"])' />
+                    </div>
+
+                    <!-- Telephone link -->
+                    <a href="tel:@_selectedMarina.Phone" class="contact-row d-flex align-center justify-space-between bg-white border border-light pa-2 rounded-xl text-decoration-none">
+                        <div class="d-flex align-center gap-2">
+                            <span style="font-size: 1.25rem;">📞</span>
+                            <div>
+                                <MudText Typo="Typo.caption" Class="text-secondary d-block">@Loc["marinas_phone"]</MudText>
+                                <MudText Typo="Typo.body2" Class="fw-bold text-primary">@_selectedMarina.Phone</MudText>
+                            </div>
+                        </div>
+                        <MudIcon Icon="@Icons.Material.Filled.Call" Size="Size.Small" Color="Color.Primary" />
+                    </a>
+
+                    <!-- Email link -->
+                    <div class="contact-row d-flex align-center justify-space-between bg-white border border-light pa-2 rounded-xl">
+                        <div class="d-flex align-center gap-2">
+                            <span style="font-size: 1.25rem;">✉️</span>
+                            <div>
+                                <MudText Typo="Typo.caption" Class="text-secondary d-block">@Loc["marinas_email"]</MudText>
+                                <a href="mailto:@_selectedMarina.Email" class="text-decoration-none"><MudText Typo="Typo.body2" Class="fw-bold text-primary">@_selectedMarina.Email</MudText></a>
+                            </div>
+                        </div>
+                        <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick='() => CopyText(_selectedMarina.Email, Loc["marinas_email"])' />
+                    </div>
+
+                    <!-- External Map Coordinates -->
+                    <a href="https://www.google.com/maps/search/?api=1&query=@_selectedMarina.Latitude,@_selectedMarina.Longitude" target="_blank" class="contact-row d-flex align-center justify-space-between bg-white border border-light pa-2 rounded-xl text-decoration-none">
+                        <div class="d-flex align-center gap-2">
+                            <span style="font-size: 1.25rem;">🧭</span>
+                            <div>
+                                <MudText Typo="Typo.caption" Class="text-secondary d-block">@Loc["marinas_coordinates"]</MudText>
+                                <MudText Typo="Typo.body2" Class="fw-bold text-primary">@_selectedMarina.Latitude.ToString("0.0000"), @_selectedMarina.Longitude.ToString("0.0000")</MudText>
+                            </div>
+                        </div>
+                        <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Primary" />
+                    </a>
+
+                    <!-- Website Link -->
+                    @if (!string.IsNullOrWhiteSpace(_selectedMarina.Website))
+                    {
+                        <a href="@_selectedMarina.Website" target="_blank" class="contact-row d-flex align-center justify-space-between bg-white border border-light pa-2 rounded-xl text-decoration-none">
+                            <div class="d-flex align-center gap-2">
+                                <span style="font-size: 1.25rem;">🌐</span>
+                                <div>
+                                    <MudText Typo="Typo.caption" Class="text-secondary d-block">@Loc["marinas_website"]</MudText>
+                                    <MudText Typo="Typo.body2" Class="fw-bold text-primary">@_selectedMarina.Website.Replace("https://", "").Replace("http://", "")</MudText>
+                                </div>
+                            </div>
+                            <MudIcon Icon="@Icons.Material.Filled.Language" Size="Size.Small" Color="Color.Primary" />
+                        </a>
+                    }
+                </div>
+            </div>
+
+            <!-- Amenities Section -->
+            <div class="drawer-section mb-6">
+                <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy font-outfit mb-2">🛒 @Loc["marinas_amenities"]</MudText>
+                <div class="amenities-container d-flex flex-wrap gap-2">
+                    @foreach (var amenity in _selectedMarina.Amenities)
+                    {
+                        <span class="amenity-badge">
+                            @GetAmenityEmoji(amenity) @GetAmenityName(amenity)
+                        </span>
+                    }
+                </div>
+            </div>
+
+            <!-- Action button -->
+            <div class="d-flex gap-3">
+                <MudButton Variant="Variant.Filled" Color="Color.Secondary" FullWidth="true" Class="rounded-xl py-3 fw-bold font-outfit" OnClick="CloseDrawer">
+                    @Loc["marinas_close"]
+                </MudButton>
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    .marinas-page-container {
+        max-width: 420px;
+        margin: 0 auto;
+        font-family: 'Outfit', sans-serif;
+    }
+    
+    .w-full { width: 100%; }
+    .relative { position: relative; }
+    
+    /* Search Bar override */
+    .search-input-wrapper .mud-input-control {
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
+    }
+    
+    /* Category Chips style */
+    .category-chip {
+        border: 1px solid #e2e8f0;
+        background-color: #ffffff;
+        color: #64748b;
+        padding: 6px 14px;
+        border-radius: 12px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .category-chip:hover {
+        background-color: #f8fafc;
+        border-color: #cbd5e1;
+    }
+    .category-chip.active {
+        background-color: #0ea5e9;
+        color: #ffffff;
+        border-color: #0ea5e9;
+        box-shadow: 0 4px 6px -1px rgba(14, 165, 233, 0.25);
+    }
+    
+    /* View layout toggle */
+    .view-toggle-pill {
+        display: flex;
+        padding: 3px;
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+    }
+    .toggle-btn {
+        border: none;
+        background: transparent;
+        padding: 4px 8px;
+        border-radius: 8px;
+        cursor: pointer;
+        color: #94a3b8;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+    }
+    .toggle-btn.active {
+        background-color: #f1f5f9;
+        color: #0ea5e9;
+    }
+    
+    /* Card design */
+    .marina-card {
+        border: 1px solid #e2e8f0;
+        background: rgba(255, 255, 255, 0.85);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        transition: all 0.25s ease;
+    }
+    .hover-scale-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+        border-color: #0ea5e9;
+    }
+    
+    /* Badges */
+    .category-badge {
+        display: inline-block;
+        padding: 4px 8px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        border-radius: 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+    .category-badge.marina {
+        background-color: #e0f2fe;
+        color: #0369a1;
+    }
+    .category-badge.port {
+        background-color: #f1f5f9;
+        color: #334155;
+    }
+    .category-badge.yachtclub {
+        background-color: #d1fae5;
+        color: #047857;
+    }
+    
+    .border-light { border-color: #f1f5f9; }
+    .border-y {
+        border-top: 1px solid #f1f5f9;
+        border-bottom: 1px solid #f1f5f9;
+    }
+    .text-navy { color: #0F172A !important; }
+    .text-secondary { color: #475569 !important; }
+    
+    /* Map offline styling */
+    .map-offline-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(240, 253, 250, 0.95);
+        border-radius: 20px;
+        z-index: 2;
+        border: 2px dashed #cbd5e1;
+    }
+    
+    /* Bottom Sheet Details Drawer */
+    .drawer-overlay {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: rgba(15, 23, 42, 0.4);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        z-index: 200;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+    }
+    .drawer-sheet {
+        background: #ffffff;
+        border-top-left-radius: 24px;
+        border-top-right-radius: 24px;
+        width: 100%;
+        max-width: 480px;
+        max-height: 85vh;
+        overflow-y: auto;
+        animation: slideUpMarinas 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        box-shadow: 0 -10px 25px -5px rgba(0,0,0,0.15);
+    }
+    @@keyframes slideUpMarinas {
+        0% { transform: translateY(100%); }
+        100% { transform: translateY(0); }
+    }
+    
+    .bg-light-gray {
+        background-color: #f8fafc;
+    }
+    .contact-row {
+        transition: background-color 0.2s ease;
+    }
+    .contact-row:hover {
+        background-color: #f8fafc;
+    }
+    
+    /* Amenities chips */
+    .amenity-badge {
+        background-color: #f1f5f9;
+        color: #334155;
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 0.8rem;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+</style>
+
+@code {
+    private string _searchQuery = "";
+    private string _selectedCategory = "All";
+    private bool _isMapView = false;
+    private bool _mapLoadedSuccessfully = true;
+    private List<MarinaInfo> _filteredMarinas = new();
+    private MarinaInfo? _selectedMarina;
+    private DotNetObjectReference<Marinas>? _objRef;
+
+    private Dictionary<string, string> _categories = new();
+
+    protected override void OnInitialized()
+    {
+        Loc.OnChange += OnLanguageChanged;
+        InitializeCategories();
+        FilterMarinas();
+    }
+
+    private void InitializeCategories()
+    {
+        _categories = new Dictionary<string, string>
+        {
+            { "All", Loc["marinas_category_all"] },
+            { "Marina", Loc["marinas_category_marina"] },
+            { "Port", Loc["marinas_category_port"] },
+            { "YachtClub", Loc["marinas_category_yachtclub"] }
+        };
+    }
+
+    private void OnLanguageChanged()
+    {
+        InitializeCategories();
+        FilterMarinas();
+        StateHasChanged();
+    }
+
+    private void FilterMarinas()
+    {
+        _filteredMarinas = MarinaService.SearchAndFilter(_searchQuery, _selectedCategory);
+    }
+
+    private async Task OnSearchChanged(string query)
+    {
+        _searchQuery = query;
+        FilterMarinas();
+        if (_isMapView)
+        {
+            await InitializeMapAsync();
+        }
+    }
+
+    private async Task OnCategorySelected(string categoryKey)
+    {
+        _selectedCategory = categoryKey;
+        FilterMarinas();
+        if (_isMapView)
+        {
+            await InitializeMapAsync();
+        }
+    }
+
+    private async Task SetMapView(bool isMap)
+    {
+        if (_isMapView == isMap) return;
+        _isMapView = isMap;
+        StateHasChanged();
+        
+        if (_isMapView)
+        {
+            await Task.Delay(150); // wait for leaflet-map element to render in DOM
+            await InitializeMapAsync();
+        }
+    }
+
+    private async Task InitializeMapAsync()
+    {
+        if (!_isMapView) return;
+        
+        try
+        {
+            _objRef?.Dispose();
+            _objRef = DotNetObjectReference.Create(this);
+            var json = System.Text.Json.JsonSerializer.Serialize(_filteredMarinas);
+            _mapLoadedSuccessfully = await JSRuntime.InvokeAsync<bool>("leafletMapHelper.init", _objRef, json);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Leaflet JS init error: {ex.Message}");
+            _mapLoadedSuccessfully = false;
+        }
+    }
+
+    private async Task ShowOnMap(MarinaInfo marina)
+    {
+        _isMapView = true;
+        StateHasChanged();
+        await Task.Delay(200); // let DOM render leaflet-map
+        await InitializeMapAsync();
+        
+        if (_mapLoadedSuccessfully)
+        {
+            await JSRuntime.InvokeVoidAsync("leafletMapHelper.openPopup", marina.Id);
+        }
+    }
+
+    private void SelectMarina(MarinaInfo marina)
+    {
+        _selectedMarina = marina;
+    }
+
+    [JSInvokable]
+    public void OnMarinaSelectedFromMap(string id)
+    {
+        var marina = MarinaService.GetMarinaById(id);
+        if (marina != null)
+        {
+            _selectedMarina = marina;
+            StateHasChanged();
+        }
+    }
+
+    private void CloseDrawer()
+    {
+        _selectedMarina = null;
+    }
+
+    private async Task CopyText(string text, string label)
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            Snackbar.Add($"{label}: {Loc["marinas_copied"]}", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Copy failed: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private string GetLocalizedCategory(string category)
+    {
+        return category.ToLowerInvariant() switch
+        {
+            "marina" => Loc["marinas_category_marina"],
+            "port" => Loc["marinas_category_port"],
+            "yachtclub" => Loc["marinas_category_yachtclub"],
+            _ => category
+        };
+    }
+
+    private string GetAmenityEmoji(string amenity)
+    {
+        return amenity.ToLowerInvariant() switch
+        {
+            "water" => "🚰",
+            "electricity" => "⚡",
+            "fuel" => "⛽",
+            "wifi" => "📶",
+            "repair" => "🛠️",
+            "restroom" => "🚻",
+            "security" => "🛡️",
+            "helipad" => "🚁",
+            "shopping" => "🛒",
+            "laundry" => "🧺",
+            _ => "⚓"
+        };
+    }
+
+    private string GetAmenityName(string amenity)
+    {
+        if (Loc.CurrentLanguage == "tr")
+        {
+            return amenity.ToLowerInvariant() switch
+            {
+                "water" => "Su Bağlantısı",
+                "electricity" => "Elektrik Bağlantısı",
+                "fuel" => "Yakıt İstasyonu",
+                "wifi" => "Ücretsiz WiFi",
+                "repair" => "Teknik Servis / Çekek",
+                "restroom" => "Duş & Tuvalet",
+                "security" => "7/24 Güvenlik",
+                "helipad" => "Helikopter Pisti",
+                "shopping" => "Market & Mağazalar",
+                "laundry" => "Çamaşırhane",
+                _ => amenity
+            };
+        }
+        else
+        {
+            return amenity.ToLowerInvariant() switch
+            {
+                "water" => "Fresh Water",
+                "electricity" => "Shore Power",
+                "fuel" => "Fuel Station",
+                "wifi" => "Free WiFi",
+                "repair" => "Shipyard / Repair",
+                "restroom" => "Showers & Restrooms",
+                "security" => "24/7 Security",
+                "helipad" => "Helipad",
+                "shopping" => "Shopping & Dining",
+                "laundry" => "Laundry Service",
+                _ => amenity
+            };
+        }
+    }
+
+    public void Dispose()
+    {
+        Loc.OnChange -= OnLanguageChanged;
+        _objRef?.Dispose();
+    }
+}

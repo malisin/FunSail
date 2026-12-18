@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0EA5E9" />
+    <title>FunSail</title>
+    <base href="/" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <link rel="stylesheet" href="FunSail.Client.Mobile.styles.css" />
+    <link rel="icon" href="data:,">
+</head>
+
+<body>
+
+    <div class="status-bar-safe-area"></div>
+
+    <div id="app">
+        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:linear-gradient(180deg,#0ea5e9,#0284c7);color:#ffffff;font-family:'Outfit',system-ui,sans-serif;gap:12px;">
+            <div style="font-size:4rem;">⛵</div>
+            <div style="font-size:1.5rem;font-weight:800;letter-spacing:0.03em;">FunSail</div>
+            <div style="font-size:0.85rem;opacity:0.9;">Yelkenler açılıyor... / Hoisting sails...</div>
+        </div>
+    </div>
+
+    <div id="blazor-error-ui" data-nosnippet>
+        Bir hata oluştu / An unhandled error has occurred.
+        <a href="." class="reload">Reload</a>
+        <span class="dismiss">🗙</span>
+    </div>
+
+    <script src="_framework/blazor.webview.js" autostart="false"></script>
+    <script src="_content/MudBlazor/MudBlazor.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script>
+        // Synthesized offline-first Web Audio API game sound effects & subtle mobile haptics
+        window.funSailFx = {
+            ctx: null,
+            ensureCtx: function () {
+                if (!this.ctx) {
+                    var AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(function () { });
+                }
+                return this.ctx;
+            },
+            tone: function (freq, duration, type, volume, delaySec) {
+                var c = this.ensureCtx();
+                if (!c) return;
+                var start = c.currentTime + (delaySec || 0);
+                var osc = c.createOscillator();
+                var gain = c.createGain();
+                osc.type = type || 'sine';
+                osc.frequency.setValueAtTime(freq, start);
+                gain.gain.setValueAtTime(volume || 0.12, start);
+                gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+                osc.connect(gain);
+                gain.connect(c.destination);
+                osc.start(start);
+                osc.stop(start + duration);
+            },
+            vibrate: function (pattern) {
+                if (navigator.vibrate) {
+                    try { navigator.vibrate(pattern); } catch (e) { }
+                }
+            },
+            playClick: function () {
+                this.tone(520, 0.05, 'triangle', 0.07, 0);
+                this.vibrate(10);
+            },
+            playCorrect: function () {
+                this.tone(587.33, 0.11, 'sine', 0.14, 0);
+                this.tone(880.0, 0.18, 'sine', 0.14, 0.09);
+                this.vibrate([15, 30, 15]);
+            },
+            playWrong: function () {
+                this.tone(240, 0.16, 'sawtooth', 0.08, 0);
+                this.tone(185, 0.22, 'sawtooth', 0.07, 0.12);
+                this.vibrate(45);
+            },
+            playVictory: function () {
+                this.tone(523.25, 0.12, 'triangle', 0.14, 0);
+                this.tone(659.25, 0.12, 'triangle', 0.14, 0.11);
+                this.tone(783.99, 0.14, 'triangle', 0.14, 0.22);
+                this.tone(1046.5, 0.32, 'sine', 0.16, 0.34);
+                this.vibrate([20, 40, 20, 40, 35]);
+            },
+            playSplash: function () {
+                this.tone(360, 0.09, 'sine', 0.08, 0);
+                this.tone(480, 0.12, 'sine', 0.09, 0.06);
+                this.vibrate(15);
+            }
+        };
+
+        window.leafletMapHelper = {
+            map: null,
+            markers: [],
+            dotnet: null,
+            init: function (dotNetHelper, marinasJson) {
+                if (typeof L === 'undefined') {
+                    console.warn("Leaflet library is not loaded (offline).");
+                    return false;
+                }
+
+                if (this.map) {
+                    try {
+                        this.map.off();
+                        this.map.remove();
+                    } catch (e) {
+                        console.error("Error removing map:", e);
+                    }
+                    this.map = null;
+                }
+                this.markers = [];
+                this.dotnet = dotNetHelper;
+
+                try {
+                    this.map = L.map('leaflet-map', { zoomControl: false }).setView([38.5, 22.0], 5);
+                    L.control.zoom({ position: 'topright' }).addTo(this.map);
+
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        maxZoom: 18,
+                        attribution: '© OpenStreetMap'
+                    }).addTo(this.map);
+
+                    var marinas = JSON.parse(marinasJson);
+                    var self = this;
+
+                    marinas.forEach(function (m) {
+                        var marker = L.marker([m.Latitude, m.Longitude]).addTo(self.map);
+
+                        var popupContent = `
+                            <div style="font-family: 'Outfit', sans-serif; padding: 4px; min-width: 150px; text-align: left;">
+                                <h4 style="margin: 0 0 4px 0; color: #1e293b; font-size: 13px; font-weight: 700;">${m.Name}</h4>
+                                <p style="margin: 0 0 8px 0; color: #64748b; font-size: 11px; font-weight: 500;">${m.City}, ${m.Country}</p>
+                                <button style="background: linear-gradient(135deg, #0ea5e9, #0284c7); color: white; border: none; border-radius: 6px; padding: 6px 12px; font-size: 11px; font-weight: 600; cursor: pointer; width: 100%; box-shadow: 0 2px 4px rgba(14,165,233,0.25);" onclick="window.leafletMapHelper.select('${m.Id}')">
+                                    Detaylar / Details
+                                </button>
+                            </div>
+                        `;
+
+                        marker.bindPopup(popupContent);
+                        self.markers.push({ id: m.Id, marker: marker });
+                    });
+
+                    return true;
+                } catch (e) {
+                    console.error("Map initialization failed:", e);
+                    return false;
+                }
+            },
+            select: function (id) {
+                if (this.dotnet) {
+                    this.dotnet.invokeMethodAsync('OnMarinaSelectedFromMap', id);
+                }
+            },
+            focus: function (lat, lng) {
+                if (this.map) {
+                    this.map.setView([lat, lng], 13);
+                }
+            },
+            openPopup: function (id) {
+                var found = this.markers.find(function (item) { return item.id === id; });
+                if (found && this.map) {
+                    this.map.setView(found.marker.getLatLng(), 13);
+                    found.marker.openPopup();
+                }
+            }
+        };
+    </script>
+</body>
+
+</html>

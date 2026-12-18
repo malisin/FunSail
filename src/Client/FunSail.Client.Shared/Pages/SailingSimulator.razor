@@ -1,0 +1,793 @@
+@page "/simulator/{ScenarioIndex:int}"
+@layout MainLayout
+@implements IDisposable
+@inject UserStateStore StateStore
+@inject SoundFxService SoundFx
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<ConfettiBurst Active="@_isCompleted" />
+
+<div class="simulator-page-container">
+    <!-- Top Header Bar with Safe Area -->
+    <div class="sim-header d-flex justify-space-between align-center px-3 py-2 bg-white border-b border-light shadow-sm">
+        <div class="d-flex align-center gap-2" style="min-width: 0;">
+            <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Color="Color.Secondary" Size="Size.Small" OnClick="ExitToMap" />
+            <div style="min-width: 0;">
+                <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy font-outfit text-truncate">@_scenarioName</MudText>
+                <MudText Typo="Typo.caption" Class="text-secondary d-block text-truncate" Style="font-size: 0.72rem;">@_scenarioObjective</MudText>
+            </div>
+        </div>
+
+        <!-- Wind Gauge Pill -->
+        <div class="d-flex align-center gap-1 bg-sky-soft px-2 py-1 rounded-xl flex-shrink-0">
+            <MudIcon Icon="@Icons.Material.Filled.Air" Color="Color.Primary" Size="Size.Small" Class="wind-icon-spin" Style="@($"transform: rotate({_windDirection}deg);")" />
+            <div class="text-right">
+                <MudText Typo="Typo.caption" Class="fw-bold text-navy d-block" Style="line-height: 1.05; font-size: 0.72rem;">
+                    @_windDirName
+                </MudText>
+                <MudText Typo="Typo.caption" Class="text-primary fw-bold" Style="font-size: 0.68rem;">
+                    @Loc.Get("sim_wind_force", _windStrength)
+                </MudText>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main SVG Ocean Viewport -->
+    <div class="sim-viewport-wrapper">
+        <!-- Live HUD Overlay -->
+        <div class="sim-hud d-flex justify-space-between align-center px-3 py-2 text-white">
+            <div class="d-flex gap-2">
+                <span class="hud-item bg-navy rounded-pill px-3 py-1 shadow-sm">
+                    @_equippedSkin.Emoji @Loc.Get("sim_speed", _displaySpeed)
+                </span>
+                @if (_isSailTrimmedWell && !_isIrons)
+                {
+                    <span class="hud-item bg-emerald rounded-pill px-2 py-1 shadow-sm">
+                        💨 @(Loc.CurrentLanguage == "tr" ? "İyi Trim!" : "Good Trim!")
+                    </span>
+                }
+            </div>
+            @if (_isIrons)
+            {
+                <span class="hud-item bg-rose px-3 py-1 rounded-pill font-outfit text-xs">
+                    ⚠️ @Loc["sim_irons_warning"]
+                </span>
+            }
+            else if (_speedWarning)
+            {
+                <span class="hud-item bg-orange px-3 py-1 rounded-pill font-outfit text-xs">
+                    ⚠️ @Loc["sim_speed_warning"]
+                </span>
+            }
+        </div>
+
+        <svg viewBox="0 0 800 600" class="simulator-svg" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+            <defs>
+                <pattern id="water-pattern" width="80" height="80" patternUnits="userSpaceOnUse">
+                    <path d="M 0 40 Q 20 30, 40 40 T 80 40" fill="none" stroke="#bae6fd" stroke-width="2" opacity="0.8" />
+                    <path d="M 0 70 Q 20 60, 40 70 T 80 70" fill="none" stroke="#bae6fd" stroke-width="1" opacity="0.45" />
+                </pattern>
+                <pattern id="wood-pattern" width="15" height="30" patternUnits="userSpaceOnUse">
+                    <rect width="15" height="30" fill="#b45309" />
+                    <line x1="0" y1="0" x2="15" y2="0" stroke="#78350f" stroke-width="1.5" />
+                    <line x1="7.5" y1="0" x2="7.5" y2="30" stroke="#78350f" stroke-width="0.5" opacity="0.4" />
+                </pattern>
+                <linearGradient id="target-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#34d399" stop-opacity="0.35" />
+                    <stop offset="100%" stop-color="#059669" stop-opacity="0.55" />
+                </linearGradient>
+            </defs>
+
+            <!-- Ocean Background -->
+            <rect width="800" height="600" fill="@(_isNightMode ? "#0c4a6e" : "#e0f2fe")" />
+            <rect width="800" height="600" fill="url(#water-pattern)" opacity="@(_isNightMode ? "0.25" : "1")" />
+
+            <!-- Wind Flow Lines -->
+            @foreach (var wl in _windLines)
+            {
+                <line x1="@wl.X.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
+                      y1="@wl.Y.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
+                      x2="@((wl.X + wl.Dx).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))"
+                      y2="@((wl.Y + wl.Dy).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))"
+                      stroke="#38bdf8" stroke-width="2" stroke-linecap="round" opacity="0.5" />
+            }
+
+            <!-- Wake Foam Trail -->
+            @for (int w = 0; w < _wakeTrail.Count; w++)
+            {
+                var pt = _wakeTrail[w];
+                double opacity = (w + 1.0) / Math.Max(1, _wakeTrail.Count) * 0.55;
+                double radius = 2.0 + (w / 4.0);
+                <circle cx="@pt.X.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
+                        cy="@pt.Y.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
+                        r="@radius.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
+                        fill="#ffffff"
+                        opacity="@opacity.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />
+            }
+
+            <!-- Target Mooring / Anchoring Zone -->
+            <rect x="@_target.X" y="@_target.Y" width="@_target.Width" height="@_target.Height"
+                  fill="url(#target-gradient)" stroke="#10b981" stroke-width="3.5" stroke-dasharray="8 5" rx="12" class="target-glow" />
+            <text x="@(_target.X + _target.Width/2)" y="@(_target.Y + _target.Height/2 + 5)"
+                  fill="@(_isNightMode ? "#ecfdf5" : "#065f46")" font-size="13" font-weight="800" text-anchor="middle" class="font-outfit">
+                @(_isCompleted ? "⚓ OK!" : _targetLabel)
+            </text>
+
+            <!-- Docks / Rocks / Buoys -->
+            @foreach (var dock in _docks)
+            {
+                if (dock.IsRock)
+                {
+                    <rect x="@dock.X" y="@dock.Y" width="@dock.Width" height="@dock.Height"
+                          fill="#64748b" stroke="#334155" stroke-width="3" rx="22" />
+                    <circle cx="@(dock.X + dock.Width / 2)" cy="@(dock.Y + dock.Height / 2)" r="8" fill="#10b981" opacity="0.7" />
+                }
+                else if (dock.IsBuoy)
+                {
+                    <circle cx="@(dock.X + dock.Width / 2)" cy="@(dock.Y + dock.Height / 2)" r="@(dock.Width / 2)"
+                            fill="@dock.BuoyColor" stroke="#ffffff" stroke-width="3" />
+                }
+                else
+                {
+                    <rect x="@dock.X" y="@dock.Y" width="@dock.Width" height="@dock.Height"
+                          fill="url(#wood-pattern)" stroke="#451a03" stroke-width="2" rx="4" />
+                }
+            }
+
+            <!-- Sailboat Group (Uses Player's Equipped Shipyard Skin!) -->
+            <g transform="translate(@_boatX.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture), @_boatY.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)) rotate(@_boatHeading.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))">
+                <!-- Shadow -->
+                <path d="M 0,-26 C 9,-12 9,17 5,24 L -5,24 C -9,17 -9,-12 0,-26 Z" fill="rgba(15, 23, 42, 0.2)" transform="translate(3, 4)" />
+                <!-- Hull -->
+                <path d="M 0,-26 C 9,-12 9,17 5,24 L -5,24 C -9,17 -9,-12 0,-26 Z" fill="@_equippedSkin.HullColor" stroke="@_equippedSkin.HullStroke" stroke-width="2.5" />
+                <!-- Deck -->
+                <path d="M 0,-21 C 6,-9 6,13 3,19 L -3,19 C -6,13 -6,-9 0,-21 Z" fill="@_equippedSkin.DeckColor" stroke="@_equippedSkin.AccentColor" stroke-width="1" />
+                <!-- Port & Starboard Nav Lights -->
+                <circle cx="-6" cy="-12" r="2.2" fill="#ef4444" />
+                <circle cx="6" cy="-12" r="2.2" fill="#22c55e" />
+                <!-- Rudder -->
+                <g transform="translate(0, 24) rotate(@_rudderAngle.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))">
+                    <line x1="0" y1="0" x2="0" y2="9" stroke="#ef4444" stroke-width="3.5" stroke-linecap="round" />
+                </g>
+                <!-- Boom & Sail -->
+                <g transform="translate(0, -6) rotate(@_sailVisualAngle.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))">
+                    <line x1="0" y1="0" x2="0" y2="24" stroke="#475569" stroke-width="3" stroke-linecap="round" />
+                    <path d="M 0,0 Q @(_isSailTrimmedWell ? 8 : 2),12 0,23" stroke="@_equippedSkin.SailColor" stroke-width="5" fill="none" stroke-linecap="round" />
+                    <line x1="0" y1="24" x2="0" y2="30" stroke="#f43f5e" stroke-width="1.5" opacity="0.85" />
+                </g>
+                <circle cx="0" cy="-6" r="3" fill="#f59e0b" />
+            </g>
+
+            @if (_isCrashed)
+            {
+                <path d="M @_boatX.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture),@_boatY.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) l -14,-9 l 16,2 l -2,-16 l 10,14 l 14,-12 l -7,16 l 16,-2 l -12,12 Z" fill="#ef4444" stroke="#b91c1c" stroke-width="2.5" />
+            }
+        </svg>
+
+        <!-- Salty Live Coaching Bubble -->
+        <div class="salty-bubble d-flex align-center gap-2 glassmorphic border border-light rounded-2xl pa-2 px-3 shadow-md">
+            <SaltyMascot Mood="@_saltyMood" SizePx="44" />
+            <div class="flex-grow-1">
+                <MudText Typo="Typo.caption" Class="fw-bold text-primary font-outfit uppercase" Style="font-size: 0.68rem;">KAPTAN SALTY</MudText>
+                <MudText Typo="Typo.caption" Class="text-navy fw-medium d-block" Style="line-height: 1.25;">
+                    @((MarkupString)_saltyMessage)
+                </MudText>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Touch-Friendly Controls -->
+    <div class="sim-controls bg-white border-t border-light pa-3">
+        <div class="d-flex flex-column gap-2 w-full" style="max-width: 440px; margin: 0 auto;">
+            <div class="d-flex gap-2">
+                <!-- Helm / Rudder -->
+                <div class="flex-grow-1 bg-slate-50 border border-light pa-2 rounded-xl">
+                    <div class="d-flex justify-space-between align-center">
+                        <MudText Typo="Typo.caption" Class="fw-bold text-navy">☸️ @Loc["sim_rudder"]</MudText>
+                        <button class="center-helm-btn" @onclick="CenterRudder">
+                            @(_rudderAngle > 0 ? $"R {_rudderAngle:0}°" : _rudderAngle < 0 ? $"L {Math.Abs(_rudderAngle):0}°" : "0°")
+                        </button>
+                    </div>
+                    <MudSlider T="double" Value="@_rudderAngle" ValueChanged="OnRudderChanged" Min="-35" Max="35" Step="1" Color="Color.Secondary" Class="px-0 py-0" />
+                </div>
+
+                <!-- Throttle -->
+                <div class="flex-grow-1 bg-slate-50 border border-light pa-2 rounded-xl">
+                    <div class="d-flex justify-space-between align-center">
+                        <MudText Typo="Typo.caption" Class="fw-bold text-navy">⚙️ @Loc["sim_throttle"]</MudText>
+                        <MudText Typo="Typo.caption" Class="text-primary fw-bold" Style="font-size: 0.72rem;">
+                            @(_throttle > 0 ? $"+{_throttle * 100:0}%" : _throttle < 0 ? $"{_throttle * 100:0}%" : "0%")
+                        </MudText>
+                    </div>
+                    <MudSlider T="double" Value="@_throttlePercent" ValueChanged="OnThrottleChanged" Min="-100" Max="100" Step="10" Color="Color.Primary" Class="px-0 py-0" />
+                </div>
+            </div>
+
+            <!-- Sail Trim -->
+            <div class="bg-slate-50 border border-light pa-2 rounded-xl">
+                <div class="d-flex justify-space-between align-center">
+                    <MudText Typo="Typo.caption" Class="fw-bold text-navy">💨 @Loc["sim_sail"]</MudText>
+                    <MudText Typo="Typo.caption" Class="text-secondary fw-bold" Style="font-size: 0.72rem;">@_sailAngleText</MudText>
+                </div>
+                <MudSlider T="double" Value="@_sailAngle" ValueChanged="OnSailAngleChanged" Min="0" Max="80" Step="5" Color="Color.Warning" Class="px-0 py-0" />
+            </div>
+
+            <!-- Action Row -->
+            <div class="d-flex gap-2">
+                <button class="fun-btn fun-btn-light flex-grow-1" style="padding: 9px 10px; font-size: 0.82rem;" @onclick="BrakeAndNeutral">
+                    🛑 @Loc["sim_brake"]
+                </button>
+                <button class="fun-btn fun-btn-primary flex-grow-1" style="padding: 9px 10px; font-size: 0.82rem;" @onclick="ResetScenario">
+                    🔄 @Loc["sim_restart"]
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- End Result Modal -->
+@if (_showResultModal)
+{
+    <div class="drawer-overlay">
+        <div class="drawer-sheet pa-6 text-center">
+            @if (_isCompleted)
+            {
+                <div class="d-flex justify-center mb-3">
+                    <SaltyMascot Mood="excited" SizePx="96" />
+                </div>
+                <div class="mb-2" style="font-size: 1.6rem;">⭐⭐⭐</div>
+                <MudText Typo="Typo.h6" Class="fw-bold text-navy font-outfit mb-2">@Loc["sim_success"]</MudText>
+                <MudText Typo="Typo.body2" Class="text-secondary mb-5">@_evaluationDetails</MudText>
+                <button class="fun-btn fun-btn-success w-full" @onclick="ClaimRewardAndExit">
+                    @Loc["sim_claim_continue"] (+30 XP)
+                </button>
+            }
+            else
+            {
+                <div class="d-flex justify-center mb-3">
+                    <SaltyMascot Mood="sad" SizePx="92" />
+                </div>
+                <MudText Typo="Typo.h6" Class="fw-bold text-navy font-outfit mb-2">@Loc["sim_crash"]</MudText>
+                <MudText Typo="Typo.body2" Class="text-secondary mb-5">@_evaluationDetails</MudText>
+                <div class="d-flex flex-column gap-2">
+                    <button class="fun-btn fun-btn-primary w-full" @onclick="ResetScenario">@Loc["sim_restart"]</button>
+                    <button class="fun-btn fun-btn-light w-full" @onclick="ExitToMap">@Loc["sim_exit"]</button>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<style>
+    .simulator-page-container {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        max-width: 480px;
+        margin: 0 auto;
+        background: #f8fafc;
+        overflow: hidden;
+    }
+    .sim-header {
+        padding-top: calc(8px + env(safe-area-inset-top)) !important;
+    }
+    .sim-controls {
+        padding-bottom: calc(12px + env(safe-area-inset-bottom)) !important;
+        z-index: 5;
+    }
+    .bg-sky-soft { background: #e0f2fe; }
+    .bg-navy { background-color: #0f172a; }
+    .bg-emerald { background-color: #10b981; }
+    .bg-rose { background-color: #f43f5e; }
+    .bg-orange { background-color: #f97316; }
+
+    .sim-viewport-wrapper {
+        flex-grow: 1;
+        position: relative;
+        background-color: #bae6fd;
+        min-height: 220px;
+        overflow: hidden;
+    }
+    .simulator-svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+    }
+    .sim-hud {
+        position: absolute;
+        top: 6px;
+        left: 0;
+        right: 0;
+        z-index: 10;
+        pointer-events: none;
+    }
+    .hud-item {
+        font-family: 'Outfit', sans-serif;
+        font-weight: 700;
+        font-size: 0.76rem;
+    }
+    .salty-bubble {
+        position: absolute;
+        bottom: 10px;
+        left: 10px;
+        right: 10px;
+        z-index: 10;
+        background: rgba(255, 255, 255, 0.93);
+    }
+    .center-helm-btn {
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        border-radius: 8px;
+        padding: 1px 7px;
+        font-size: 0.72rem;
+        font-weight: 800;
+        color: #0f172a;
+        cursor: pointer;
+    }
+    .wind-icon-spin { transition: transform 0.5s ease; }
+    .target-glow { animation: pulseTarget 2s infinite alternate ease-in-out; }
+    @@keyframes pulseTarget {
+        0% { fill-opacity: 0.25; stroke-width: 2.5; }
+        100% { fill-opacity: 0.45; stroke-width: 4.5; filter: drop-shadow(0 0 6px #10b981); }
+    }
+    .drawer-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.55);
+        backdrop-filter: blur(5px);
+        z-index: 200;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+    }
+    .drawer-sheet {
+        background: #ffffff;
+        border-radius: 26px;
+        width: 100%;
+        max-width: 390px;
+        box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);
+    }
+    .text-truncate {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .w-full { width: 100%; }
+    .uppercase { text-transform: uppercase; letter-spacing: 0.05em; }
+    .text-xs { font-size: 0.72rem; }
+</style>
+
+@code {
+    [Parameter] public int ScenarioIndex { get; set; }
+
+    private System.Timers.Timer? _simTimer;
+    private BoatSkinInfo _equippedSkin = new();
+
+    private double _boatX, _boatY, _boatHeading, _boatSpeed, _rudderAngle, _throttle;
+    private double _sailAngle = 45;
+    private double _throttlePercent { get => _throttle * 100.0; set => _throttle = value / 100.0; }
+
+    private double _windDirection, _windStrength;
+    private string _windDirName = "";
+    private string _scenarioName = "";
+    private string _scenarioObjective = "";
+    private string _targetLabel = "🎯 PARK";
+    private bool _isNightMode = false;
+
+    private SimulationTarget _target = new();
+    private List<SimulationDock> _docks = new();
+    private List<WindLine> _windLines = new();
+    private List<(double X, double Y)> _wakeTrail = new();
+    private int _wakeCounter = 0;
+
+    private bool _isCompleted, _isCrashed, _showResultModal, _isIrons, _speedWarning, _isSailTrimmedWell;
+    private double _dockTimer, _timeElapsed, _sailVisualAngle;
+    private string _saltyMessage = "";
+    private string _saltyMood = "happy";
+    private string _evaluationDetails = "";
+
+    private double _displaySpeed => Math.Abs(_boatSpeed);
+    private bool IsTr => Loc.CurrentLanguage == "tr";
+
+    private string _sailAngleText => IsTr
+        ? _sailAngle switch { <= 15 => "Sıkı Trim (Orsa)", <= 45 => "Orta Trim (Apaz)", _ => "Açık Trim (Pupa)" }
+        : _sailAngle switch { <= 15 => "Tight Trim (Upwind)", <= 45 => "Middle Trim (Reach)", _ => "Loose Trim (Downwind)" };
+
+    protected override void OnInitialized()
+    {
+        Loc.OnChange += StateHasChanged;
+        _equippedSkin = StateStore.GetEquippedSkin();
+        LoadScenario();
+        InitializeWindLines();
+
+        _simTimer = new System.Timers.Timer(40);
+        _simTimer.Elapsed += OnSimTick;
+        _simTimer.AutoReset = true;
+        _simTimer.Start();
+    }
+
+    private void OnSimTick(object? sender, System.Timers.ElapsedEventArgs e)
+    {
+        InvokeAsync(() =>
+        {
+            if (!_isCompleted && !_isCrashed)
+            {
+                UpdatePhysics();
+            }
+        });
+    }
+
+    private void LoadScenario()
+    {
+        _timeElapsed = 0;
+        _dockTimer = 0;
+        _isCompleted = false;
+        _isCrashed = false;
+        _showResultModal = false;
+        _isIrons = false;
+        _speedWarning = false;
+        _isNightMode = false;
+        _boatSpeed = 0;
+        _throttle = 0;
+        _rudderAngle = 0;
+        _sailAngle = 30;
+        _wakeTrail.Clear();
+        _docks.Clear();
+        _targetLabel = IsTr ? "🎯 HEDEF" : "🎯 PARK";
+
+        switch (ScenarioIndex)
+        {
+            case 0: // Island 1: Marina Docking
+                _scenarioName = IsTr ? "Manevra 1: Marina Yanaşma" : "Maneuver 1: Marina Docking";
+                _scenarioObjective = IsTr ? "İskelelerin arasındaki yeşil bölgeye yavaşça yanaş ve dur." : "Approach slowly and stop inside the green slip.";
+                _windDirection = 180; _windStrength = 5; _windDirName = IsTr ? "Kuzey" : "North";
+                _boatX = 400; _boatY = 510; _boatHeading = 0;
+                _docks.Add(new() { X = 250, Y = 100, Width = 30, Height = 280 });
+                _docks.Add(new() { X = 520, Y = 100, Width = 30, Height = 280 });
+                _docks.Add(new() { X = 250, Y = 80, Width = 300, Height = 20 });
+                _target = new() { X = 365, Y = 120, Width = 70, Height = 80 };
+                _saltyMessage = IsTr ? "Ahoy! Hafif gaz verip dümdüz ilerle, yeşil alana girerken yavaşla!" : "Ahoy! Apply gentle throttle and slow down as you enter the green slip!";
+                break;
+
+            case 1: // Island 2: Marina Departure
+                _scenarioName = IsTr ? "Manevra 2: Marinadan Ayrılış" : "Maneuver 2: Marina Departure";
+                _scenarioObjective = IsTr ? "İskeleden güvenle çıkıp güneydeki açık suya ulaş." : "Exit the slip safely and reach the open water zone below.";
+                _windDirection = 270; _windStrength = 8; _windDirName = IsTr ? "Batı" : "West";
+                _boatX = 400; _boatY = 150; _boatHeading = 180;
+                _docks.Add(new() { X = 250, Y = 100, Width = 30, Height = 250 });
+                _docks.Add(new() { X = 520, Y = 100, Width = 30, Height = 250 });
+                _docks.Add(new() { X = 250, Y = 80, Width = 300, Height = 20 });
+                _target = new() { X = 330, Y = 455, Width = 140, Height = 70 };
+                _saltyMessage = IsTr ? "Batı rüzgarı seni sağa itiyor! Dümenle dengele ve aşağıdaki çıkışa ulaş!" : "West wind pushes you right! Counter-steer and glide to the exit zone!";
+                break;
+
+            case 2: // Island 3: Side Docking
+                _scenarioName = IsTr ? "Manevra 3: Yandan Yanaşma" : "Maneuver 3: Side Docking";
+                _scenarioObjective = IsTr ? "Uzun pontona paralel şekilde yanaşıp dur." : "Approach the long pier parallel and stop alongside.";
+                _windDirection = 90; _windStrength = 10; _windDirName = IsTr ? "Doğu" : "East";
+                _boatX = 680; _boatY = 430; _boatHeading = 270;
+                _docks.Add(new() { X = 150, Y = 195, Width = 500, Height = 30 });
+                _target = new() { X = 290, Y = 230, Width = 220, Height = 65 };
+                _saltyMessage = IsTr ? "Yandan rüzgar esiyor! Açılı yaklaş ve pontonun yanına nazikçe yerleş." : "Crosswind is active! Angle in gently and settle alongside the pontoon.";
+                break;
+
+            case 3: // Island 4: Stern-To Docking
+                _scenarioName = IsTr ? "Manevra 4: Kıçtan Kara" : "Maneuver 4: Stern-To Mooring";
+                _scenarioObjective = IsTr ? "Dar parmak iskeleler arasına kontrollü yanaş." : "Enter the narrow finger slip carefully and hold steady.";
+                _windDirection = 135; _windStrength = 11; _windDirName = IsTr ? "Güneydoğu" : "SE";
+                _boatX = 400; _boatY = 480; _boatHeading = 0;
+                _docks.Add(new() { X = 100, Y = 80, Width = 600, Height = 20 });
+                _docks.Add(new() { X = 310, Y = 100, Width = 20, Height = 145 });
+                _docks.Add(new() { X = 470, Y = 100, Width = 20, Height = 145 });
+                _target = new() { X = 350, Y = 115, Width = 100, Height = 85 };
+                _saltyMessage = IsTr ? "Dar slip! Hızını 1 Kn altında tut ve yan rüzgarı dengeleyerek içeri süzül!" : "Narrow slip! Keep speed below 1 Kn and balance the diagonal breeze!";
+                break;
+
+            case 4: // Island 5: Channel Crossing (COLREGs Rock & Buoy Corridor)
+                _scenarioName = IsTr ? "Manevra 5: Kanal Geçişi" : "Maneuver 5: Channel Crossing";
+                _scenarioObjective = IsTr ? "Kayalık ve şamandıraların arasından geçip üst koya ulaş." : "Navigate past the reef and buoys to reach the northern bay.";
+                _windDirection = 225; _windStrength = 10; _windDirName = IsTr ? "Lodos" : "SW";
+                _boatX = 140; _boatY = 490; _boatHeading = 45;
+                _docks.Add(new() { X = 320, Y = 260, Width = 140, Height = 90, IsRock = true });
+                _docks.Add(new() { X = 210, Y = 170, Width = 26, Height = 26, IsBuoy = true, BuoyColor = "#ef4444" });
+                _docks.Add(new() { X = 540, Y = 390, Width = 26, Height = 26, IsBuoy = true, BuoyColor = "#22c55e" });
+                _target = new() { X = 570, Y = 95, Width = 140, Height = 85 };
+                _saltyMessage = IsTr ? "Lodos rüzgarı Apaz geliyor! Yelkeni 45° ayarla, ortadaki kayalıktan sıyrıl!" : "SW wind on the beam! Trim sail near 45° and steer clear of the central reef!";
+                break;
+
+            case 5: // Island 6: Upwind Tacking Slalom
+                _scenarioName = IsTr ? "Manevra 6: Tramola Slalomu" : "Maneuver 6: Tacking Slalom";
+                _scenarioObjective = IsTr ? "Kuzey rüzgarına karşı zikzak (tramola) çizerek hedefe ulaş!" : "Zig-zag upwind past the buoys to reach the northern gate!";
+                _windDirection = 180; _windStrength = 12; _windDirName = IsTr ? "Kuzey" : "North";
+                _boatX = 180; _boatY = 500; _boatHeading = 45;
+                _docks.Add(new() { X = 370, Y = 350, Width = 30, Height = 30, IsBuoy = true, BuoyColor = "#f59e0b" });
+                _docks.Add(new() { X = 220, Y = 210, Width = 30, Height = 30, IsBuoy = true, BuoyColor = "#f59e0b" });
+                _docks.Add(new() { X = 530, Y = 210, Width = 30, Height = 30, IsBuoy = true, BuoyColor = "#f59e0b" });
+                _target = new() { X = 335, Y = 75, Width = 130, Height = 75 };
+                _saltyMessage = IsTr ? "Direkt kuzeye gidemezsin (Kör Nokta)! 45° açılarla zikzak çiz ve yelkeni sıkı (15°) tut!" : "Don't point straight North (In Irons)! Zig-zag at 45° with tight sail trim (15°)!";
+                break;
+
+            case 6: // Island 7: Strong Gusty Meltem Harbor Entry
+                _scenarioName = IsTr ? "Manevra 7: Sert Meltem Girişi" : "Maneuver 7: Gusty Meltem Entry";
+                _scenarioObjective = IsTr ? "16 Kn sert rüzgarda dalgakıranın içine güvenle sığın!" : "Enter the sheltered breakwater safely in a brisk 16 Kn breeze!";
+                _windDirection = 250; _windStrength = 16; _windDirName = IsTr ? "Meltem" : "Meltemi";
+                _boatX = 160; _boatY = 480; _boatHeading = 50;
+                _docks.Add(new() { X = 420, Y = 60, Width = 320, Height = 26 });
+                _docks.Add(new() { X = 420, Y = 60, Width = 26, Height = 220 });
+                _docks.Add(new() { X = 714, Y = 60, Width = 26, Height = 310 });
+                _docks.Add(new() { X = 420, Y = 350, Width = 140, Height = 26 });
+                _target = new() { X = 510, Y = 120, Width = 140, Height = 90 };
+                _saltyMessage = IsTr ? "Rüzgar 16 Kn! Dalgakıranın girişine hizalan, rüzgara karşı açını koruyarak içeri gir!" : "Brisk 16 Kn wind! Line up with the breakwater entrance and keep control!";
+                break;
+
+            default: // Island 8: Night Lights & Cove Anchoring
+                _isNightMode = true;
+                _targetLabel = IsTr ? "⚓ DEMİR AT" : "⚓ ANCHOR";
+                _scenarioName = IsTr ? "Manevra 8: Gece Fenerleri & Demir" : "Maneuver 8: Night Cove Anchor";
+                _scenarioObjective = IsTr ? "Kırmızı iskele & yeşil sancak şamandıraları arasından geçip koyda demirle!" : "Pass between Red (Port) & Green (Starboard) buoys and anchor in the cove!";
+                _windDirection = 180; _windStrength = 9; _windDirName = IsTr ? "Gece Meltemi" : "Night Breeze";
+                _boatX = 400; _boatY = 520; _boatHeading = 0;
+                // IALA-A Channel: Red on Port (Left), Green on Starboard (Right)
+                _docks.Add(new() { X = 295, Y = 360, Width = 26, Height = 26, IsBuoy = true, BuoyColor = "#ef4444" });
+                _docks.Add(new() { X = 480, Y = 360, Width = 26, Height = 26, IsBuoy = true, BuoyColor = "#22c55e" });
+                _docks.Add(new() { X = 295, Y = 230, Width = 26, Height = 26, IsBuoy = true, BuoyColor = "#ef4444" });
+                _docks.Add(new() { X = 480, Y = 230, Width = 26, Height = 26, IsBuoy = true, BuoyColor = "#22c55e" });
+                _docks.Add(new() { X = 120, Y = 70, Width = 160, Height = 120, IsRock = true });
+                _docks.Add(new() { X = 520, Y = 70, Width = 160, Height = 120, IsRock = true });
+                _target = new() { X = 340, Y = 95, Width = 120, Height = 85 };
+                _saltyMessage = IsTr ? "Gece seyri! Kırmızı solda, yeşil sağda kalsın — koya girip tamamen durduğunda demir tutacak! ⚓" : "Night entry! Keep Red on Port, Green on Starboard—come to a stop inside the cove to anchor! ⚓";
+                break;
+        }
+
+        _saltyMood = "happy";
+        StateHasChanged();
+    }
+
+    private void InitializeWindLines()
+    {
+        _windLines.Clear();
+        var rand = new Random();
+        double rad = _windDirection * Math.PI / 180.0;
+        double dx = Math.Sin(rad) * 22;
+        double dy = -Math.Cos(rad) * 22;
+
+        for (int i = 0; i < 18; i++)
+        {
+            _windLines.Add(new WindLine { X = rand.Next(20, 780), Y = rand.Next(20, 580), Dx = dx, Dy = dy });
+        }
+    }
+
+    private void UpdatePhysics()
+    {
+        double dt = 0.04;
+        _timeElapsed += dt;
+
+        double windRad = _windDirection * Math.PI / 180.0;
+        double windVelX = Math.Sin(windRad) * (_windStrength * 0.4);
+        double windVelY = -Math.Cos(windRad) * (_windStrength * 0.4);
+
+        foreach (var wl in _windLines)
+        {
+            wl.X += windVelX;
+            wl.Y += windVelY;
+            if (wl.X < -20) wl.X = 820;
+            if (wl.X > 820) wl.X = -20;
+            if (wl.Y < -20) wl.Y = 620;
+            if (wl.Y > 620) wl.Y = -20;
+        }
+
+        double relativeWindAngle = (_windDirection - _boatHeading + 360) % 360;
+        if (relativeWindAngle > 180) relativeWindAngle = 360 - relativeWindAngle;
+
+        double windOffsetSign = ((_windDirection - _boatHeading + 360) % 360) < 180 ? -1 : 1;
+        _sailVisualAngle = windOffsetSign * _sailAngle;
+
+        _isIrons = relativeWindAngle < 38;
+        _isSailTrimmedWell = false;
+        double sailThrust = 0;
+
+        if (!_isIrons)
+        {
+            double targetOptimalSail = (relativeWindAngle / 180.0) * 75.0;
+            double diff = Math.Abs(_sailAngle - targetOptimalSail);
+            _isSailTrimmedWell = diff <= 14;
+            double sailEfficiency = Math.Max(0, 1.0 - (diff / 38.0));
+            sailThrust = sailEfficiency * (_windStrength * 0.09);
+        }
+
+        double engineThrust = _throttle * 1.65;
+        double totalForwardForce = engineThrust + sailThrust;
+        double drag = _boatSpeed * 0.38;
+        _boatSpeed = Math.Clamp(_boatSpeed + (totalForwardForce - drag) * dt, -1.8, 4.5);
+
+        double turnSpeedMultiplier = _boatSpeed >= 0 ? 1 : -1;
+        double steerPower = Math.Max(0.25, Math.Abs(_boatSpeed)) * (_rudderAngle / 35.0) * 72.0;
+        if (Math.Abs(_boatSpeed) > 0.05)
+        {
+            _boatHeading = (_boatHeading + steerPower * turnSpeedMultiplier * dt + 360) % 360;
+        }
+
+        double leewayForceX = Math.Sin(windRad) * _windStrength * 0.03;
+        double leewayForceY = -Math.Cos(windRad) * _windStrength * 0.03;
+
+        double headingRad = _boatHeading * Math.PI / 180.0;
+        double velocityX = (_boatSpeed * Math.Sin(headingRad)) + leewayForceX;
+        double velocityY = (_boatSpeed * -Math.Cos(headingRad)) + leewayForceY;
+
+        _boatX += velocityX * dt * 25.0;
+        _boatY += velocityY * dt * 25.0;
+
+        // Wake trail update
+        _wakeCounter++;
+        if (_wakeCounter % 4 == 0 && Math.Abs(_boatSpeed) > 0.25)
+        {
+            _wakeTrail.Add((_boatX, _boatY));
+            if (_wakeTrail.Count > 14) _wakeTrail.RemoveAt(0);
+        }
+
+        UpdateAISpeech();
+        CheckCollisions();
+        CheckObjectiveCompletion(dt);
+
+        StateHasChanged();
+    }
+
+    private void UpdateAISpeech()
+    {
+        if (((int)(_timeElapsed * 10) % 15) != 0) return;
+        if (_isCrashed || _isCompleted) return;
+
+        _speedWarning = Math.Abs(_boatSpeed) > 1.3 && GetDistanceToTarget() < 120;
+        if (_speedWarning)
+        {
+            _saltyMood = "thinking";
+            _saltyMessage = IsTr ? "Çok hızlı yaklaşıyorsun! Fren butonuna bas veya gazı kapat!" : "Coming in hot! Tap Brake or pull throttle to neutral!";
+            return;
+        }
+        if (_isIrons && Math.Abs(_boatSpeed) < 0.3 && _throttle <= 0)
+        {
+            _saltyMood = "thinking";
+            _saltyMessage = IsTr ? "Kör Noktadasın! Dümeni sağa/sola kır veya hafif motor desteği ver!" : "Stuck In Irons! Steer left/right or add a touch of throttle!";
+            return;
+        }
+
+        double distance = GetDistanceToTarget();
+        if (distance > 220)
+        {
+            _saltyMood = "happy";
+            _saltyMessage = _isSailTrimmedWell
+                ? (IsTr ? "Harika yelken ayarı! Rüzgarla süzülüyorsun!" : "Awesome sail trim! Gliding cleanly with the breeze!")
+                : (IsTr ? "Yeşil hedefe doğru ilerle. Yelkeni ayarlayarak rüzgarı yakala!" : "Head toward the green target and trim the sail to catch wind!");
+        }
+        else
+        {
+            _saltyMood = "cool";
+            _saltyMessage = IsTr ? "Çok yaklaştın! Hedefin içinde hızını 0.5 Kn altına düşürüp dur!" : "Almost there! Slow below 0.5 Kn inside the zone to secure lines!";
+        }
+    }
+
+    private async void CheckCollisions()
+    {
+        double boatRadius = 10;
+        if (_boatX < 12 || _boatX > 788 || _boatY < 12 || _boatY > 588)
+        {
+            _boatX = Math.Clamp(_boatX, 16.0, 784.0);
+            _boatY = Math.Clamp(_boatY, 16.0, 584.0);
+            _boatSpeed = 0;
+            _saltyMessage = Loc["sim_out_of_bounds"];
+            _saltyMood = "thinking";
+        }
+
+        foreach (var dock in _docks)
+        {
+            double closestX = Math.Clamp(_boatX, dock.X, dock.X + dock.Width);
+            double closestY = Math.Clamp(_boatY, dock.Y, dock.Y + dock.Height);
+            double dx = _boatX - closestX;
+            double dy = _boatY - closestY;
+            if ((dx * dx) + (dy * dy) < (boatRadius * boatRadius))
+            {
+                _isCrashed = true;
+                _showResultModal = true;
+                _boatSpeed = 0;
+                _throttle = 0;
+                _saltyMood = "sad";
+                _evaluationDetails = IsTr
+                    ? "Engele dokundun! Yanaşırken hızını 1.0 Kn altında tutmak manevrayı çok kolaylaştırır."
+                    : "Hull bumped an obstacle! Keeping speed under 1.0 Kn makes harbor maneuvers effortless.";
+                await SoundFx.PlayWrongAsync();
+                StateHasChanged();
+                break;
+            }
+        }
+    }
+
+    private async void CheckObjectiveCompletion(double dt)
+    {
+        bool inside = _boatX >= _target.X && _boatX <= (_target.X + _target.Width) &&
+                      _boatY >= _target.Y && _boatY <= (_target.Y + _target.Height);
+
+        if (inside && Math.Abs(_boatSpeed) < 0.5)
+        {
+            _dockTimer += dt;
+            if (_dockTimer >= 1.2)
+            {
+                _isCompleted = true;
+                _showResultModal = true;
+                _boatSpeed = 0;
+                _throttle = 0;
+                _saltyMood = "excited";
+                _evaluationDetails = IsTr
+                    ? $"Kusursuz manevra Kaptan! Güvenli hızla ({_displaySpeed:0.0} Kn) hedefe yerleştin ve halatlar bağlandı!"
+                    : $"Flawless seamanship, Captain! Secured smoothly at {_displaySpeed:0.0} Kn!";
+                await SoundFx.PlayVictoryAsync();
+                StateHasChanged();
+            }
+        }
+        else
+        {
+            _dockTimer = 0;
+        }
+    }
+
+    private double GetDistanceToTarget()
+    {
+        double tx = _target.X + _target.Width / 2;
+        double ty = _target.Y + _target.Height / 2;
+        return Math.Sqrt(Math.Pow(_boatX - tx, 2) + Math.Pow(_boatY - ty, 2));
+    }
+
+    private void OnRudderChanged(double val) => _rudderAngle = val;
+    private void CenterRudder() => _rudderAngle = 0;
+    private void OnThrottleChanged(double val) => _throttle = val / 100.0;
+    private void OnSailAngleChanged(double val) => _sailAngle = val;
+
+    private async Task BrakeAndNeutral()
+    {
+        await SoundFx.PlayClickAsync();
+        _throttle = 0;
+        if (_boatSpeed > 0.1) _boatSpeed = Math.Max(0, _boatSpeed - 0.6);
+        else if (_boatSpeed < -0.1) _boatSpeed = Math.Min(0, _boatSpeed + 0.6);
+    }
+
+    private async Task ResetScenario()
+    {
+        await SoundFx.PlayClickAsync();
+        LoadScenario();
+        InitializeWindLines();
+    }
+
+    private void ExitToMap()
+    {
+        _simTimer?.Stop();
+        Navigation.NavigateTo("/");
+    }
+
+    private void ClaimRewardAndExit()
+    {
+        _simTimer?.Stop();
+        StateStore.CompleteSimulator(ScenarioIndex, 30);
+        Navigation.NavigateTo("/");
+    }
+
+    public void Dispose()
+    {
+        _simTimer?.Stop();
+        _simTimer?.Dispose();
+        Loc.OnChange -= StateHasChanged;
+    }
+
+    private class WindLine { public double X { get; set; } public double Y { get; set; } public double Dx { get; set; } public double Dy { get; set; } }
+    private class SimulationDock
+    {
+        public double X { get; set; }
+        public double Y { get; set; }
+        public double Width { get; set; }
+        public double Height { get; set; }
+        public bool IsRock { get; set; }
+        public bool IsBuoy { get; set; }
+        public string BuoyColor { get; set; } = "#ef4444";
+    }
+    private class SimulationTarget { public double X { get; set; } public double Y { get; set; } public double Width { get; set; } public double Height { get; set; } }
+}

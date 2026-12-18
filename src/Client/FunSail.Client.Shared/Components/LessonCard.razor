@@ -1,0 +1,126 @@
+<div class="lesson-card-wrapper @(IsLocked ? "locked" : "") @(IsCompleted ? "completed" : "") mb-4 pa-4 rounded-2xl bg-white border border-light shadow-sm">
+    <div class="d-flex justify-space-between align-center mb-2">
+        <div class="d-flex align-center gap-2">
+            @if (IsCompleted)
+            {
+                <div class="status-badge completed-badge">
+                    <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Class="text-white" />
+                </div>
+            }
+            else if (IsLocked)
+            {
+                <div class="status-badge locked-badge">
+                    <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" Class="text-secondary" />
+                </div>
+            }
+            else
+            {
+                <div class="status-badge active-badge">
+                    <span class="pulse-dot"></span>
+                </div>
+            }
+            <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">@Title</MudText>
+        </div>
+        <div class="d-flex align-center gap-1">
+            <MudIcon Icon="@Icons.Material.Filled.Stars" Color="Color.Warning" Size="Size.Small" />
+            <MudText Typo="Typo.caption" Class="fw-bold text-warning">@XpReward XP</MudText>
+        </div>
+    </div>
+
+    <MudText Typo="Typo.body2" Class="text-secondary mb-4">@Description</MudText>
+
+    <div class="d-flex justify-space-between align-center">
+        <div class="d-flex align-center gap-1 text-slate-500">
+            <MudIcon Icon="@Icons.Material.Filled.AccessTime" Size="Size.Small" />
+            <MudText Typo="Typo.caption">@Loc.Get("lesson_minutes_label", EstimatedMinutes)</MudText>
+        </div>
+
+        @if (IsLocked)
+        {
+            <MudButton Variant="Variant.Filled" Disabled="true" Size="Size.Small" Class="rounded-lg">
+                @Loc["lesson_locked"]
+            </MudButton>
+        }
+        else if (IsCompleted)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Success" Size="Size.Small" Class="rounded-lg" OnClick="OnStart">
+                @Loc["lesson_review"]
+            </MudButton>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Class="rounded-lg fw-bold shadow-sm" OnClick="OnStart">
+                @Loc["lesson_start_btn"]
+            </MudButton>
+        }
+    </div>
+</div>
+
+<style>
+    .lesson-card-wrapper {
+        border: 2px solid #e2e8f0;
+        transition: all 0.2s ease-in-out;
+        position: relative;
+        overflow: hidden;
+    }
+    .lesson-card-wrapper:hover:not(.locked) {
+        transform: translateY(-2px);
+        border-color: #0ea5e9;
+        box-shadow: 0 8px 16px -4px rgba(14, 165, 233, 0.1) !important;
+    }
+    .lesson-card-wrapper.completed {
+        border-color: #10b981;
+        background: linear-gradient(135deg, #ffffff 70%, #f0fdf4 100%) !important;
+    }
+    .lesson-card-wrapper.locked {
+        opacity: 0.6;
+        background-color: #f8fafc;
+        border-color: #e2e8f0;
+    }
+    
+    .status-badge {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .completed-badge {
+        background-color: #10b981;
+    }
+    .locked-badge {
+        background-color: #e2e8f0;
+    }
+    .active-badge {
+        background-color: #e0f2fe;
+        position: relative;
+    }
+    
+    .pulse-dot {
+        width: 8px;
+        height: 8px;
+        background-color: #0ea5e9;
+        border-radius: 50%;
+        animation: activePulse 1.5s infinite alternate ease-in-out;
+    }
+    
+    @@keyframes activePulse {
+        0% { transform: scale(0.8); opacity: 0.5; }
+        100% { transform: scale(1.25); opacity: 1; }
+    }
+    
+    .fw-bold { font-weight: 700; }
+    .text-navy { color: #0f172a !important; }
+    .text-secondary { color: #475569 !important; }
+</style>
+
+@code {
+    [Parameter] public string Title { get; set; } = "Lesson Title";
+    [Parameter] public string Description { get; set; } = "Short explanation of the sailing concept.";
+    [Parameter] public int XpReward { get; set; } = 10;
+    [Parameter] public int EstimatedMinutes { get; set; } = 5;
+    [Parameter] public bool IsCompleted { get; set; }
+    [Parameter] public bool IsLocked { get; set; }
+    [Parameter] public EventCallback OnStart { get; set; }
+}

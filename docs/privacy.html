@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FunSail — Gizlilik Politikası / Privacy Policy</title>
+    <style>
+        :root {
+            --primary: #0ea5e9;
+            --primary-dark: #0284c7;
+            --navy: #0f172a;
+            --slate: #475569;
+            --bg: #f0f9ff;
+            --card: #ffffff;
+            --border: #e0f2fe;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(180deg, #e0f2fe 0%, #f8fafc 45%);
+            color: var(--navy);
+            line-height: 1.65;
+            min-height: 100vh;
+            padding: 24px 16px 64px;
+        }
+        .container {
+            max-width: 780px;
+            margin: 0 auto;
+        }
+        .header {
+            background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+            color: #fff;
+            border-radius: 24px;
+            padding: 28px 24px;
+            margin-bottom: 24px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            box-shadow: 0 12px 24px -8px rgba(2, 132, 199, 0.3);
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .brand-icon {
+            width: 54px;
+            height: 54px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+        }
+        .brand h1 { font-size: 1.5rem; font-weight: 800; }
+        .brand p { font-size: 0.88rem; opacity: 0.92; }
+        .lang-switch {
+            display: flex;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 99px;
+            padding: 4px;
+            gap: 4px;
+        }
+        .lang-switch button {
+            border: none;
+            background: transparent;
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.85rem;
+            padding: 7px 14px;
+            border-radius: 99px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .lang-switch button.active {
+            background: #fff;
+            color: var(--primary-dark);
+        }
+        .card {
+            background: var(--card);
+            border: 1.5px solid var(--border);
+            border-radius: 22px;
+            padding: 28px 24px;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+        }
+        .summary-banner {
+            background: #ecfdf5;
+            border: 1.5px solid #a7f3d0;
+            border-radius: 16px;
+            padding: 16px 18px;
+            margin-bottom: 24px;
+            color: #065f46;
+            font-size: 0.94rem;
+            font-weight: 600;
+        }
+        h2 {
+            font-size: 1.12rem;
+            color: var(--navy);
+            margin-top: 22px;
+            margin-bottom: 8px;
+        }
+        p, li {
+            color: var(--slate);
+            font-size: 0.95rem;
+            margin-bottom: 8px;
+        }
+        ul { padding-left: 22px; margin-bottom: 12px; }
+        .meta {
+            font-size: 0.82rem;
+            color: #64748b;
+            margin-bottom: 18px;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 24px;
+            font-size: 0.85rem;
+            color: #64748b;
+        }
+        .footer a {
+            color: var(--primary-dark);
+            text-decoration: none;
+            font-weight: 700;
+        }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="brand">
+                <div class="brand-icon">⛵</div>
+                <div>
+                    <h1>FunSail</h1>
+                    <p id="headerSubtitle">Gizlilik Politikası / Privacy Policy</p>
+                </div>
+            </div>
+            <div class="lang-switch">
+                <button id="btnTr" class="active" onclick="setLang('tr')">🇹🇷 Türkçe</button>
+                <button id="btnEn" onclick="setLang('en')">🇬🇧 English</button>
+            </div>
+        </div>
+
+        <!-- TURKISH VERSION -->
+        <main id="contentTr" class="card">
+            <div class="meta">Son Güncelleme: 18 Aralık 2026 • Uygulama Kimliği: com.funsail.app</div>
+            <div class="summary-banner">
+                🛡️ Kısa Özet: FunSail tamamen ücretsiz bir yelkenli eğitim oyunudur. Kişisel verilerinizi toplamayız, satmayız ve takip etmeyiz. Tüm oyun ilerlemeniz yalnızca kendi cihazınızda saklanır.
+            </div>
+
+            <h2>1. Toplanan Veriler</h2>
+            <p>FunSail, kullanıcılarından hesap oluşturma, e-posta, telefon numarası, konum veya kimlik bilgisi talep etmez ve sunucularına <strong>hiçbir kişisel veri göndermez</strong>.</p>
+            <ul>
+                <li><strong>Yerel Oyun İlerlemesi:</strong> Seçtiğiniz kaptan takma adı, yaş grubu, hayalinizdeki tekne tercihi, kazandığınız Düğüm XP puanları, tamamlanan adalar, rozetler, dil ayarı ve tekne mutfağı alışveriş listesi yalnızca cihazınızın yerel depolama alanında (<em>Preferences / UserDefaults</em>) saklanır.</li>
+                <li><strong>Reklam ve Takip Yok:</strong> Uygulama içinde üçüncü taraf reklam ağları, davranışsal izleme veya analitik takip SDK'ları bulunmamaktadır.</li>
+            </ul>
+
+            <h2>2. Harita Görünümü ve Harici Bağlantılar</h2>
+            <p>FunSail'in eğitim, mini oyun, simülatör, Salty AI koç ve mutfak özellikleri %100 çevrimdışı çalışır. Yalnızca <strong>Keşfet → Limanlar</strong> bölümünde isteğe bağlı olarak <em>Harita Görünümü</em>'nü açarsanız harita karoları <strong>OpenStreetMap</strong> sunucularından yüklenir. Marina iletişim bağlantıları (telefon, e-posta, web sitesi veya Google Haritalar) yalnızca siz tıkladığınızda cihazınızın ilgili uygulamasını açar.</p>
+
+            <h2>3. Çocukların Gizliliği</h2>
+            <p>FunSail çocuklar, gençler ve yetişkinler için güvenli bir eğitim oyunu olarak tasarlanmıştır. 13 yaş altındaki çocuklardan veya herhangi bir kullanıcıdan bilerek hiçbir kişisel veri toplanmaz (COPPA, GDPR ve KVKK ile tam uyumludur).</p>
+
+            <h2>4. Verilerinizi Silme ve Kontrol</h2>
+            <p>Cihazınızda saklanan tüm oyun ilerlemesini istediğiniz zaman uygulama içindeki <strong>Profil → İlerlemeyi Sıfırla</strong> düğmesine dokunarak veya uygulamayı cihazınızdan kaldırarak kalıcı olarak silebilirsiniz.</p>
+
+            <h2>5. Deniz Güvenliği Bildirimi</h2>
+            <p>FunSail yalnızca karada temel denizcilik bilgisi ve görsel refleks kazandırmak amacıyla geliştirilmiş bir eğitim ve simülasyon oyunudur. Gerçek suda seyir öncesi mutlaka onaylı can yeleği kullanın, güncel deniz hava durumunu kontrol edin ve sertifikalı bir eğitmen eşliğinde pratik yapın.</p>
+
+            <h2>6. İletişim</h2>
+            <p>Gizlilik politikamızla ilgili her türlü soru için bize ulaşabilirsiniz:<br />
+            <strong>E-posta:</strong> <a href="mailto:funsail.app@gmail.com">funsail.app@gmail.com</a></p>
+        </main>
+
+        <!-- ENGLISH VERSION -->
+        <main id="contentEn" class="card hidden">
+            <div class="meta">Last Updated: December 18, 2026 • App Bundle ID: com.funsail.app</div>
+            <div class="summary-banner">
+                🛡️ Plain-English Summary: FunSail is a 100% free educational sailing game. We do not collect, sell, or track your personal data. All game progress is stored privately on your own device.
+            </div>
+
+            <h2>1. Information We Collect</h2>
+            <p>FunSail does not require account registration and does <strong>not collect or transmit any personal data</strong> (such as your name, email address, phone number, or GPS location) to external servers.</p>
+            <ul>
+                <li><strong>On-Device Game Progress:</strong> Your optional captain nickname, age group selection, earned Knots XP, completed lessons/simulators, unlocked boat skins, language preference, and galley checklist are stored strictly locally on your device using native platform preferences (<em>UserDefaults / SharedPreferences</em>).</li>
+                <li><strong>No Ads or Tracking:</strong> FunSail contains no third-party advertising networks, cross-app tracking, or invasive analytics SDKs.</li>
+            </ul>
+
+            <h2>2. Optional Map View & External Links</h2>
+            <p>FunSail's lessons, mini-games, 2D simulator, Salty AI coach, and galley checklists work 100% offline. Only if you choose to open the optional <em>Map View</em> inside the <strong>Explore → Marinas</strong> tab, map tiles are fetched from <strong>OpenStreetMap</strong>. External marina links (phone, email, website, or maps) open only when explicitly tapped by you.</p>
+
+            <h2>3. Children's Privacy</h2>
+            <p>FunSail is designed to be safe and fun for children, teenagers, and adults alike. We do not knowingly collect personal information from anyone, including children under 13 (compliant with COPPA, GDPR, and KVKK).</p>
+
+            <h2>4. Data Control & Deletion</h2>
+            <p>Because all data stays locally on your device, you have full control at any time. You can erase all saved progress instantly inside the app via <strong>Profile → Reset Progress</strong>, or by uninstalling the app.</p>
+
+            <h2>5. Maritime Safety Disclaimer</h2>
+            <p>FunSail is an educational game and simulator intended solely for onshore practice and learning. It is not a substitute for certified on-water sailing instruction. Always wear a certified lifejacket (PFD), check marine forecasts, and train with a qualified instructor on real water.</p>
+
+            <h2>6. Contact Us</h2>
+            <p>If you have any questions about this Privacy Policy, please contact us:<br />
+            <strong>Email:</strong> <a href="mailto:funsail.app@gmail.com">funsail.app@gmail.com</a></p>
+        </main>
+
+        <div class="footer">
+            <a href="./index.html">← FunSail Ana Sayfa & Destek / Home & Support</a>
+        </div>
+    </div>
+
+    <script>
+        function setLang(lang) {
+            document.getElementById('contentTr').classList.toggle('hidden', lang !== 'tr');
+            document.getElementById('contentEn').classList.toggle('hidden', lang !== 'en');
+            document.getElementById('btnTr').classList.toggle('active', lang === 'tr');
+            document.getElementById('btnEn').classList.toggle('active', lang === 'en');
+        }
+    </script>
+</body>
+</html>

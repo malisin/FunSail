@@ -1,0 +1,291 @@
+@using System
+@implements IDisposable
+
+<div class="wind-widget-container p-4 mud-theme-surface rounded-xl shadow-md border border-light">
+    <!-- Header info -->
+    <div class="d-flex justify-space-between align-center mb-4">
+        <div>
+            <MudText Typo="Typo.h6" Class="fw-bold">@Loc["wind_widget_trim_title"]</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc["wind_widget_trim_desc"]</MudText>
+        </div>
+        <div class="d-flex align-center gap-1">
+            <MudIcon Icon="@Icons.Material.Filled.Air" Color="Color.Primary" />
+            <MudText Typo="Typo.body2" Class="fw-bold">@Loc["wind_widget_wind_desc"]</MudText>
+        </div>
+    </div>
+
+    <!-- Interactive SVG Visualization -->
+    <div class="d-flex justify-center my-6 position-relative" style="height: 240px; background: radial-gradient(circle, #f0fdfa 60%, #e0f2fe 100%); border-radius: 12px; overflow: hidden;">
+        
+        <!-- Wind Vectors (flowing down) -->
+        <div class="wind-overlay">
+            <svg width="100%" height="100%" class="wind-animation">
+                <line x1="50" y1="10" x2="50" y2="230" stroke="#0ea5e9" stroke-width="1.5" stroke-dasharray="8 8" opacity="0.3" />
+                <line x1="150" y1="10" x2="150" y2="230" stroke="#0ea5e9" stroke-width="1.5" stroke-dasharray="8 8" opacity="0.3" />
+                <line x1="250" y1="10" x2="250" y2="230" stroke="#0ea5e9" stroke-width="1.5" stroke-dasharray="8 8" opacity="0.3" />
+            </svg>
+        </div>
+
+        <!-- The Boat and Sail Graphic -->
+        <svg viewBox="0 0 200 200" width="200" height="200" style="z-index: 2;">
+            
+            <!-- Wind Arrow Indicator -->
+            <path d="M 100,5 L 100,30 M 95,22 L 100,30 L 105,22" stroke="#0ea5e9" stroke-width="3" fill="none" />
+            <text x="110" y="22" fill="#0ea5e9" font-size="10" font-weight="bold">WIND</text>
+
+            <!-- Rotating Hull Group (based on boat heading) -->
+            <g transform="translate(100, 100) rotate(@_boatHeading)">
+                
+                <!-- Hull -->
+                <path d="M 0,-45 C 18,-20 18,30 10,45 L -10,45 C -18,30 -18,-20 0,-45 Z" fill="#0f172a" />
+                
+                <!-- Deck Center Accent -->
+                <ellipse cx="0" cy="5" rx="8" ry="25" fill="#475569" opacity="0.4" />
+                
+                <!-- Mast -->
+                <circle cx="0" cy="-10" r="3.5" fill="#f59e0b" />
+                
+                <!-- Boom and Sail Rotating Group (based on sail trim angle) -->
+                <!-- Trim angle offset: we rotate the boom relative to mast center -->
+                <g transform="translate(0, -10) rotate(@_sailAngle)">
+                    <!-- Boom (Spars) -->
+                    <line x1="0" y1="0" x2="0" y2="50" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" />
+                    
+                    <!-- Sail Curve (representing sail catch) -->
+                    <path d="M 0,0 Q @(_isOptimalAngle ? 12 : 5),25 0,48" stroke="#ffffff" stroke-width="6" fill="none" stroke-linecap="round" />
+                </g>
+            </g>
+        </svg>
+
+        <!-- Speed Indicator Ring -->
+        <div class="position-absolute bottom-4 left-4 p-2 bg-white rounded-lg shadow-sm border border-light" style="z-index: 3;">
+            <MudText Typo="Typo.caption" Class="d-block text-center mb-1">@Loc["wind_widget_boat_speed"]</MudText>
+            <div class="d-flex align-center gap-2">
+                <MudProgressCircular Value="@_currentSpeed" Color="@(_isOptimalAngle ? Color.Success : Color.Primary)" Size="Size.Small" StrokeWidth="4" />
+                <MudText Typo="Typo.subtitle2" Class="fw-bold">@_currentSpeed.ToString("0")%</MudText>
+            </div>
+        </div>
+    </div>
+
+    <!-- Controls mapping -->
+    <div class="controls-panel mt-4">
+        <!-- Heading Selector -->
+        <div class="mb-3">
+            <div class="d-flex justify-space-between align-center mb-1">
+                <MudText Typo="Typo.subtitle2" Class="fw-bold">@Loc.Get("wind_widget_heading_label", _boatHeadingDescription)</MudText>
+                <MudText Typo="Typo.caption">@Loc.Get("wind_widget_angle_label", _boatHeading)</MudText>
+            </div>
+            <MudSlider Value="@_boatHeading" ValueChanged="@((double val) => OnHeadingChanged(val))" Min="0" Max="315" Step="45" TickMarks="true" Color="Color.Secondary" Class="px-0" />
+        </div>
+
+        <!-- Sail Trim Adjuster -->
+        <div>
+            <div class="d-flex justify-space-between align-center mb-1">
+                <MudText Typo="Typo.subtitle2" Class="fw-bold">@Loc.Get("wind_widget_trim_label", _sailTrimDescription)</MudText>
+                <MudText Typo="Typo.caption">@Loc.Get("wind_widget_trim_angle", _sailAngle)</MudText>
+            </div>
+            <!-- Sail angle range is usually 0 to 90 (left) or -90 (right). We constrain to 0 to 90 for simplicity -->
+            <MudSlider T="double" Value="@_sailAngle" ValueChanged="@((double val) => OnSailAngleChanged(val))" Min="0" Max="90" Step="5" Color="Color.Primary" Class="px-0" />
+        </div>
+    </div>
+
+    <!-- Feedback banner -->
+    @if (_isOptimalAngle)
+    {
+        <div class="mt-4 p-2 mud-alert-success rounded d-flex align-center gap-2 animate-bounce">
+            <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" />
+            <MudText Typo="Typo.caption" Class="fw-bold text-success">@Loc["wind_widget_perfect"]</MudText>
+        </div>
+    }
+    else if (_boatHeading == 0)
+    {
+        <div class="mt-4 p-2 mud-alert-error rounded d-flex align-center gap-2">
+            <MudIcon Icon="@Icons.Material.Filled.Report" Color="Color.Error" />
+            <MudText Typo="Typo.caption" Class="fw-bold text-danger">@Loc["wind_widget_irons"]</MudText>
+        </div>
+    }
+    else
+    {
+        <div class="mt-4 p-2 bg-slate-100 rounded d-flex align-center gap-2">
+            <MudIcon Icon="@Icons.Material.Filled.Info" Color="Color.Info" />
+            <MudText Typo="Typo.caption" Class="text-secondary">@Loc["wind_widget_info"]</MudText>
+        </div>
+    }
+</div>
+
+<style>
+    .wind-widget-container {
+        max-width: 420px;
+        margin: 0 auto;
+    }
+    .wind-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+    }
+    .wind-animation {
+        animation: flowWind 3s linear infinite;
+    }
+    @@keyframes flowWind {
+        0% { transform: translateY(-50px); }
+        100% { transform: translateY(50px); }
+    }
+    .mud-alert-success {
+        background-color: #ecfdf5;
+        border: 1px solid #a7f3d0;
+    }
+    .mud-alert-error {
+        background-color: #fff1f2;
+        border: 1px solid #fecdd3;
+    }
+</style>
+
+@code {
+    private double _boatHeading = 90; // Default to Reach
+    private double _sailAngle = 10;   // Default to tight trim
+    private double _currentSpeed = 10;
+    private bool _isOptimalAngle = false;
+
+    [Parameter]
+    public EventCallback<int> OnSuccessfulTrim { get; set; }
+
+    private string _boatHeadingDescription
+    {
+        get
+        {
+            if (Loc.CurrentLanguage == "tr")
+            {
+                return _boatHeading switch
+                {
+                    0 => "Kör Nokta (Rüzgara Karşı)",
+                    45 => "Orsa (Rüzgara En Yakın)",
+                    90 => "Apaz (Rüzgar Yandan)",
+                    135 => "Geniş Apaz (Rüzgar Arkadan Çapraz)",
+                    180 => "Pupa (Rüzgar Arkadan)",
+                    225 => "Geniş Apaz (İskele Kontra)",
+                    270 => "Apaz (İskele Kontra)",
+                    315 => "Orsa (İskele Kontra)",
+                    _ => "Seyir"
+                };
+            }
+            else
+            {
+                return _boatHeading switch
+                {
+                    0 => "In Irons (Into Wind)",
+                    45 => "Close Hauled (Tacking)",
+                    90 => "Beam Reach (Cross Wind)",
+                    135 => "Broad Reach (Downwind angle)",
+                    180 => "Running (Wind from Behind)",
+                    225 => "Broad Reach (Port Tack)",
+                    270 => "Beam Reach (Port Tack)",
+                    315 => "Close Hauled (Port Tack)",
+                    _ => "Cruising"
+                };
+            }
+        }
+    }
+
+    private string _sailTrimDescription
+    {
+        get
+        {
+            if (Loc.CurrentLanguage == "tr")
+            {
+                return _sailAngle switch
+                {
+                    <= 15 => "Sıkı İskota (Orsa Seyri)",
+                    > 15 and <= 45 => "Orta İskota (Apaz Seyri)",
+                    _ => "Boş İskota (Pupa Seyri)"
+                };
+            }
+            else
+            {
+                return _sailAngle switch
+                {
+                    <= 15 => "Tight Trim (Upwind)",
+                    > 15 and <= 45 => "Middle Trim (Reach)",
+                    _ => "Let Out Full (Downwind)"
+                };
+            }
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Loc.OnChange += OnLanguageChanged;
+        CalculatePhysics();
+    }
+
+    private void OnLanguageChanged()
+    {
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        Loc.OnChange -= OnLanguageChanged;
+    }
+
+    private void OnHeadingChanged(double heading)
+    {
+        _boatHeading = heading;
+        CalculatePhysics();
+    }
+
+    private void OnSailAngleChanged(double angle)
+    {
+        _sailAngle = angle;
+        CalculatePhysics();
+    }
+
+    private void CalculatePhysics()
+    {
+        _isOptimalAngle = false;
+        
+        // Target angle based on points of sail
+        if (_boatHeading == 0)
+        {
+            _currentSpeed = 0; // In Irons
+        }
+        else if (_boatHeading == 45 || _boatHeading == 315)
+        {
+            // Close hauled needs tight sail: 10 - 20 degrees
+            double targetAngle = 15;
+            double diff = Math.Abs(_sailAngle - targetAngle);
+            _isOptimalAngle = diff <= 5;
+            _currentSpeed = Math.Max(0, 75 - (diff * 4));
+        }
+        else if (_boatHeading == 90 || _boatHeading == 270)
+        {
+            // Beam Reach needs mid sail: 40 - 50 degrees
+            double targetAngle = 45;
+            double diff = Math.Abs(_sailAngle - targetAngle);
+            _isOptimalAngle = diff <= 5;
+            _currentSpeed = Math.Max(0, 100 - (diff * 3));
+        }
+        else if (_boatHeading == 135 || _boatHeading == 225)
+        {
+            // Broad Reach needs looser sail: 60 - 70 degrees
+            double targetAngle = 65;
+            double diff = Math.Abs(_sailAngle - targetAngle);
+            _isOptimalAngle = diff <= 5;
+            _currentSpeed = Math.Max(0, 90 - (diff * 2.5));
+        }
+        else // 180 (Running)
+        {
+            // Running downwind needs fully open: 75 - 90 degrees
+            double targetAngle = 80;
+            double diff = Math.Abs(_sailAngle - targetAngle);
+            _isOptimalAngle = diff <= 10;
+            _currentSpeed = Math.Max(0, 80 - (diff * 2));
+        }
+
+        if (_isOptimalAngle)
+        {
+            OnSuccessfulTrim.InvokeAsync(15);
+        }
+    }
+}

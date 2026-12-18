@@ -1,0 +1,550 @@
+@page "/"
+@layout MainLayout
+@implements IDisposable
+@inject UserStateStore StateStore
+@inject SoundFxService SoundFx
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<ConfettiBurst Active="@_showConfetti" />
+
+<div class="voyage-map-container px-4 py-2">
+    <!-- Hero Captain Banner -->
+    <div class="voyage-hero-card rounded-2xl pa-4 text-white shadow-md w-full mb-4 position-relative overflow-hidden">
+        <div class="hero-bubble-decor"></div>
+        <div class="d-flex align-center justify-space-between position-relative" style="z-index: 2;">
+            <div class="d-flex align-center gap-3">
+                <SaltyMascot Mood="happy" SizePx="66" />
+                <div>
+                    <div class="d-flex align-center gap-2">
+                        <span class="progress-chip">@Loc.Get("map_progress_badge", StateStore.CompletedLessons.Count, _nodes.Count)</span>
+                        <span class="skin-chip">@StateStore.GetEquippedSkin().Emoji</span>
+                    </div>
+                    <MudText Typo="Typo.h6" Class="fw-bold font-outfit mt-1">@Loc["map_title"]</MudText>
+                    <MudText Typo="Typo.caption" Style="opacity: 0.92;">@((MarkupString)Loc.Get("map_current", _activeIslandTitle))</MudText>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Arcade Mini-Games Launch Card -->
+    <div class="arcade-promo-card rounded-2xl pa-3 mb-4 w-full shadow-sm d-flex align-center justify-space-between gap-3 pointer" @onclick="GoToGames">
+        <div class="d-flex align-center gap-3">
+            <div class="promo-icon-badge">🎮</div>
+            <div>
+                <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy font-outfit">@Loc["map_arcade_banner_title"]</MudText>
+                <MudText Typo="Typo.caption" Class="text-secondary">@Loc["map_arcade_banner_desc"]</MudText>
+            </div>
+        </div>
+        <MudIcon Icon="@Icons.Material.Filled.ArrowForwardIos" Size="Size.Small" Color="Color.Primary" />
+    </div>
+
+    <!-- Daily Challenge Card -->
+    <div class="w-full mb-5" style="max-width: 420px;">
+        <DailyChallengeCard ChallengeTitle="@_dailyRiddle.Title"
+                            ChallengeDescription="@_dailyRiddle.Question"
+                            XpReward="25"
+                            IsCompleted="@StateStore.DailyChallengeCompleted"
+                            OnStartChallenge="StartDailyChallenge" />
+    </div>
+
+    <!-- 8-Island Winding Voyage Path -->
+    <div class="voyage-path">
+        @for (int i = 0; i < _nodes.Count; i++)
+        {
+            var node = _nodes[i];
+            var nodeIndex = i;
+            var isCompleted = StateStore.CompletedLessons.Contains(nodeIndex);
+            var isSimCompleted = StateStore.CompletedSimulators.Contains(nodeIndex);
+            var isLocked = nodeIndex > _unlockedLimit;
+            var isCurrent = nodeIndex == _unlockedLimit && !isCompleted;
+
+            @if (nodeIndex > 0)
+            {
+                <div class="connector-line @(nodeIndex <= _unlockedLimit ? "active" : "")"></div>
+            }
+
+            <div class="node-wrapper @(isCurrent ? "current" : "") @(isCompleted ? "completed" : "") @(isLocked ? "locked" : "")"
+                 style="align-self: @GetNodeAlignment(nodeIndex);">
+                <div class="node-anchor-button shadow-md"
+                     style="@(isLocked ? "" : $"--node-accent: {node.ThemeColor};")"
+                     @onclick="() => OnNodeClicked(nodeIndex, node)">
+                    @if (isLocked)
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Medium" Class="text-slate-400" />
+                    }
+                    else if (isCompleted)
+                    {
+                        <span class="node-emoji">@node.Emoji</span>
+                        <span class="node-done-badge">✓</span>
+                    }
+                    else
+                    {
+                        <span class="active-node-indicator">@StateStore.GetEquippedSkin().Emoji</span>
+                    }
+
+                    @if (isSimCompleted)
+                    {
+                        <span class="sim-star-badge" title="Simulator Completed">⭐</span>
+                    }
+                </div>
+
+                <div class="node-label-card mt-2" @onclick="() => OnNodeClicked(nodeIndex, node)">
+                    <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy font-outfit" Style="line-height: 1.2;">@node.Title</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Style="font-size: 0.72rem;">@node.Description</MudText>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Island Action Bottom Drawer -->
+@if (_selectedNode != null)
+{
+    <div class="drawer-overlay" @onclick="CloseDrawer">
+        <div class="drawer-sheet pa-6" @onclick:stopPropagation>
+            <div class="d-flex justify-space-between align-center mb-3">
+                <div class="d-flex align-center gap-2">
+                    <span style="font-size: 2rem;">@_selectedNode.Emoji</span>
+                    <MudText Typo="Typo.h6" Class="fw-bold text-navy font-outfit">@_selectedNode.Title</MudText>
+                </div>
+                <MudIconButton Icon="@Icons.Material.Filled.Close" OnClick="CloseDrawer" />
+            </div>
+
+            <MudText Typo="Typo.body2" Class="text-secondary mb-5">@_selectedNode.FullGoalDescription</MudText>
+
+            <div class="d-flex flex-column gap-3">
+                <!-- Option 1: Theory Lesson & Quiz -->
+                <div class="option-selection-card d-flex justify-space-between align-center pa-4 rounded-xl" @onclick="StartLesson">
+                    <div class="d-flex align-center gap-3">
+                        <span style="font-size: 2rem;">📚</span>
+                        <div>
+                            <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy">
+                                @Loc["lesson_start_btn"]
+                                @if (StateStore.CompletedLessons.Contains(_selectedNodeIndex))
+                                {
+                                    <span class="done-tag ms-1">✓</span>
+                                }
+                            </MudText>
+                            <MudText Typo="Typo.caption" Class="text-secondary">
+                                @(Loc.CurrentLanguage == "tr" ? "Kısa ders + 3 kalpli eğlenceli test (+55 XP)" : "Bite-sized lesson + 3-heart quiz (+55 XP)")
+                            </MudText>
+                        </div>
+                    </div>
+                    <MudIcon Icon="@Icons.Material.Filled.ArrowForwardIos" Size="Size.Small" Color="Color.Primary" />
+                </div>
+
+                <!-- Option 2: Practical 2D Simulator -->
+                <div class="option-selection-card sim-card d-flex justify-space-between align-center pa-4 rounded-xl" @onclick="StartSimulator">
+                    <div class="d-flex align-center gap-3">
+                        <span style="font-size: 2rem;">@StateStore.GetEquippedSkin().Emoji</span>
+                        <div>
+                            <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy">
+                                @Loc["sim_btn_practical"]
+                                @if (StateStore.CompletedSimulators.Contains(_selectedNodeIndex))
+                                {
+                                    <span class="done-tag star ms-1">⭐</span>
+                                }
+                            </MudText>
+                            <MudText Typo="Typo.caption" Class="text-secondary">
+                                @(Loc.CurrentLanguage == "tr" ? "Canlı rüzgarlı 2D manevra simülatörü (+30 XP)" : "Live-wind 2D sailing & docking simulator (+30 XP)")
+                            </MudText>
+                        </div>
+                    </div>
+                    <MudIcon Icon="@Icons.Material.Filled.ArrowForwardIos" Size="Size.Small" Color="Color.Primary" />
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Daily Riddle Modal Overlay -->
+@if (_showChallengeModal)
+{
+    <div class="drawer-overlay" @onclick="CloseChallengeModal">
+        <div class="drawer-sheet pa-6" @onclick:stopPropagation>
+            <div class="d-flex justify-space-between align-center mb-4">
+                <MudText Typo="Typo.h6" Class="fw-bold text-navy font-outfit">@((MarkupString)Loc["map_riddle_modal_title"])</MudText>
+                <MudIconButton Icon="@Icons.Material.Filled.Close" OnClick="CloseChallengeModal" />
+            </div>
+
+            <QuizCard QuestionText="@_dailyRiddle.Question"
+                      Options="@_dailyRiddle.Options"
+                      CorrectOption="@_dailyRiddle.CorrectOption"
+                      ExplanationAnalogy="@_dailyRiddle.Explanation"
+                      XpReward="25"
+                      OnAnswerSubmitted="OnDailyChallengeAnswered" />
+        </div>
+    </div>
+}
+
+<style>
+    .voyage-map-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding-bottom: 96px;
+        width: 100%;
+        max-width: 440px;
+        margin: 0 auto;
+    }
+    .voyage-hero-card {
+        background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 60%, #0369a1 100%);
+    }
+    .hero-bubble-decor {
+        position: absolute;
+        right: -30px;
+        top: -30px;
+        width: 140px;
+        height: 140px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(255,255,255,0.28) 0%, transparent 70%);
+    }
+    .progress-chip {
+        background: rgba(255, 255, 255, 0.22);
+        padding: 2px 10px;
+        border-radius: 99px;
+        font-size: 0.72rem;
+        font-weight: 800;
+    }
+    .skin-chip {
+        background: rgba(255, 255, 255, 0.22);
+        padding: 2px 8px;
+        border-radius: 99px;
+        font-size: 0.78rem;
+    }
+
+    .arcade-promo-card {
+        background: linear-gradient(135deg, #ffffff 0%, #eef2ff 100%);
+        border: 2px solid #c7d2fe;
+        border-bottom: 4px solid #a5b4fc;
+        transition: all 0.15s ease;
+    }
+    .arcade-promo-card:active {
+        transform: translateY(2px);
+        border-bottom-width: 2px;
+    }
+    .promo-icon-badge {
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        background: #e0e7ff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        flex-shrink: 0;
+    }
+
+    .voyage-path {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 100%;
+        position: relative;
+        padding: 8px 12px;
+    }
+
+    .connector-line {
+        width: 6px;
+        height: 42px;
+        background-color: #cbd5e1;
+        margin: 2px 0;
+        border-radius: 4px;
+        transition: all 0.3s ease-in-out;
+    }
+    .connector-line.active {
+        background: linear-gradient(180deg, #0ea5e9 0%, #10b981 100%);
+    }
+
+    .node-wrapper {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        width: 175px;
+        transition: all 0.3s ease;
+    }
+    .node-anchor-button {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        background-color: #cbd5e1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        border: 4px solid #ffffff;
+        box-shadow: 0 6px 0 #94a3b8;
+        position: relative;
+    }
+    .node-wrapper.current .node-anchor-button {
+        background: var(--node-accent, #0ea5e9);
+        transform: scale(1.12);
+        box-shadow: 0 6px 0 #0369a1, 0 0 20px rgba(14, 165, 233, 0.45);
+    }
+    .node-wrapper.completed .node-anchor-button {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        box-shadow: 0 6px 0 #047857;
+    }
+    .node-anchor-button:active {
+        transform: translateY(3px) scale(1.02);
+    }
+    .node-emoji {
+        font-size: 1.9rem;
+    }
+    .node-done-badge {
+        position: absolute;
+        bottom: -2px;
+        right: -2px;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: #ffffff;
+        color: #059669;
+        font-weight: 900;
+        font-size: 0.85rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid #10b981;
+    }
+    .sim-star-badge {
+        position: absolute;
+        top: -4px;
+        left: -4px;
+        font-size: 1.05rem;
+        filter: drop-shadow(0 2px 2px rgba(0,0,0,0.2));
+    }
+    .active-node-indicator {
+        font-size: 2rem;
+        animation: bobbingBoat 1.2s infinite alternate ease-in-out;
+    }
+    @@keyframes bobbingBoat {
+        0% { transform: translateY(0) rotate(-3deg); }
+        100% { transform: translateY(-5px) rotate(6deg); }
+    }
+
+    .node-label-card {
+        background: #ffffff;
+        border: 2px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 7px 12px;
+        width: 100%;
+        cursor: pointer;
+        box-shadow: 0 4px 10px rgba(15, 23, 42, 0.04);
+    }
+    .node-wrapper.current .node-label-card {
+        border-color: #38bdf8;
+        background: #f0f9ff;
+    }
+    .node-wrapper.locked .node-label-card {
+        opacity: 0.62;
+    }
+
+    .drawer-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.48);
+        backdrop-filter: blur(4px);
+        z-index: 200;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+    }
+    .drawer-sheet {
+        background: #ffffff;
+        border-top-left-radius: 26px;
+        border-top-right-radius: 26px;
+        width: 100%;
+        max-width: 480px;
+        padding-bottom: calc(24px + env(safe-area-inset-bottom));
+        animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        box-shadow: 0 -10px 25px -5px rgba(0,0,0,0.18);
+    }
+    @@keyframes slideUp {
+        0% { transform: translateY(100%); }
+        100% { transform: translateY(0); }
+    }
+    .option-selection-card {
+        background: #f8fafc;
+        border: 2px solid #e2e8f0;
+        border-bottom: 4px solid #cbd5e1;
+        transition: all 0.18s ease;
+        cursor: pointer;
+    }
+    .option-selection-card:hover {
+        border-color: #0ea5e9;
+        background: #f0f9ff;
+    }
+    .option-selection-card.sim-card:hover {
+        border-color: #10b981;
+        background: #ecfdf5;
+    }
+    .done-tag {
+        display: inline-block;
+        background: #d1fae5;
+        color: #047857;
+        font-size: 0.72rem;
+        padding: 1px 6px;
+        border-radius: 99px;
+    }
+    .done-tag.star {
+        background: #fef3c7;
+        color: #b45309;
+    }
+    .w-full { width: 100%; }
+</style>
+
+@code {
+    private List<VoyageNode> _nodes = new();
+    private DailyRiddleData _dailyRiddle = new();
+    private int _unlockedLimit = 0;
+    private VoyageNode? _selectedNode;
+    private int _selectedNodeIndex = -1;
+    private string _activeIslandTitle = "";
+    private bool _showChallengeModal = false;
+    private bool _showConfetti = false;
+
+    protected override void OnInitialized()
+    {
+        StateStore.OnChange += OnStateChanged;
+        Loc.OnChange += OnLanguageChanged;
+
+        if (!StateStore.Stats.OnboardingCompleted)
+        {
+            Navigation.NavigateTo("/onboarding");
+            return;
+        }
+
+        LoadContent();
+    }
+
+    private void LoadContent()
+    {
+        _nodes = Loc.GetVoyageNodes();
+        _dailyRiddle = Loc.GetDailyRiddle();
+        UpdateUnlockedProgress();
+    }
+
+    private void OnStateChanged()
+    {
+        UpdateUnlockedProgress();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnLanguageChanged()
+    {
+        LoadContent();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void UpdateUnlockedProgress()
+    {
+        // An island unlocks once the previous island's lesson OR simulator is completed
+        int unlocked = 0;
+        for (int i = 0; i < _nodes.Count; i++)
+        {
+            if (StateStore.CompletedLessons.Contains(i) || StateStore.CompletedSimulators.Contains(i))
+            {
+                unlocked = i + 1;
+            }
+            else
+            {
+                break;
+            }
+        }
+        _unlockedLimit = Math.Min(unlocked, Math.Max(0, _nodes.Count - 1));
+        if (_nodes.Count > 0)
+        {
+            _activeIslandTitle = _nodes[_unlockedLimit].Title;
+        }
+    }
+
+    private string GetNodeAlignment(int index) => (index % 4) switch
+    {
+        0 => "center",
+        1 => "flex-end",
+        2 => "center",
+        3 => "flex-start",
+        _ => "center"
+    };
+
+    private async Task OnNodeClicked(int index, VoyageNode node)
+    {
+        if (index > _unlockedLimit)
+        {
+            await SoundFx.PlayWrongAsync();
+            Snackbar.Add(Loc["map_locked_warning"], Severity.Warning);
+            return;
+        }
+        await SoundFx.PlayClickAsync();
+        _selectedNode = node;
+        _selectedNodeIndex = index;
+    }
+
+    private void CloseDrawer()
+    {
+        _selectedNode = null;
+        _selectedNodeIndex = -1;
+    }
+
+    private async Task StartLesson()
+    {
+        await SoundFx.PlayClickAsync();
+        var target = _selectedNodeIndex;
+        CloseDrawer();
+        Navigation.NavigateTo($"/lesson/{target}");
+    }
+
+    private async Task StartSimulator()
+    {
+        await SoundFx.PlaySplashAsync();
+        var target = _selectedNodeIndex;
+        CloseDrawer();
+        Navigation.NavigateTo($"/simulator/{target}");
+    }
+
+    private async Task GoToGames()
+    {
+        await SoundFx.PlayClickAsync();
+        Navigation.NavigateTo("/games");
+    }
+
+    private async Task StartDailyChallenge()
+    {
+        await SoundFx.PlayClickAsync();
+        _showChallengeModal = true;
+    }
+
+    private void CloseChallengeModal()
+    {
+        _showChallengeModal = false;
+    }
+
+    private async Task OnDailyChallengeAnswered(bool isCorrect)
+    {
+        _showChallengeModal = false;
+        if (isCorrect)
+        {
+            StateStore.CompleteDailyChallenge();
+            _showConfetti = true;
+            await SoundFx.PlayVictoryAsync();
+            Snackbar.Add(Loc["map_challenge_completed_snackbar"], Severity.Success);
+            StateHasChanged();
+            await Task.Delay(2200);
+            _showConfetti = false;
+        }
+        else
+        {
+            Snackbar.Add(Loc["map_challenge_incorrect_snackbar"], Severity.Info);
+        }
+    }
+
+    public void Dispose()
+    {
+        StateStore.OnChange -= OnStateChanged;
+        Loc.OnChange -= OnLanguageChanged;
+    }
+}
