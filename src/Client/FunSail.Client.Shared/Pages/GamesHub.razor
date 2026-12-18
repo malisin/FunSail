@@ -3,6 +3,7 @@
 @implements IDisposable
 @inject UserStateStore StateStore
 @inject SoundFxService SoundFx
+@inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
 <ConfettiBurst Active="@_showConfetti" />
@@ -11,7 +12,7 @@
     @if (_activeGame == GameMode.Hub)
     {
         <!-- Playful Arcade Header -->
-        <div class="arcade-hero-banner rounded-2xl pa-5 text-white mb-5 shadow-md position-relative overflow-hidden">
+        <div class="arcade-hero-banner rounded-2xl pa-5 text-white mb-4 shadow-md position-relative overflow-hidden">
             <div class="hero-wave-bg"></div>
             <div class="d-flex align-center gap-3 position-relative" style="z-index: 2;">
                 <SaltyMascot Mood="excited" SizePx="74" />
@@ -23,7 +24,27 @@
             </div>
         </div>
 
-        <!-- 4 Mini-Game Cards Grid -->
+        <!-- Featured Captain's Exam & Certificate Card -->
+        <div class="exam-featured-card rounded-2xl pa-4 mb-4 shadow-sm pointer" @onclick="GoToExam">
+            <div class="d-flex align-center gap-3">
+                <div class="exam-icon-circle">🎓</div>
+                <div class="flex-grow-1">
+                    <div class="d-flex align-center justify-space-between">
+                        <MudText Typo="Typo.subtitle1" Class="fw-bold text-white font-outfit">
+                            @(IsTr ? "Kaptanlık Sınavı & Sertifika" : "Captain's Exam & Certificate")
+                        </MudText>
+                        <span class="exam-status-chip">
+                            @(StateStore.CaptainExamPassed ? "🏆 OK!" : "ADB / ASA")
+                        </span>
+                    </div>
+                    <MudText Typo="Typo.caption" Style="color: #e0f2fe;" Class="d-block mt-1">
+                        @(IsTr ? "15 karma soruyla kendini test et, %80+ al ve ismine özel Dijital Kaptanlık Belgesi kazan!" : "Test yourself with 15 mixed questions, score 80%+ & unlock your Captain Certificate!")
+                    </MudText>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6 Mini-Game Cards Grid -->
         <div class="d-flex flex-column gap-4 pb-16">
             <!-- Game 1: Boat Anatomy Tap Hunt -->
             <div class="game-launcher-card card-sky pa-4 rounded-2xl shadow-sm" @onclick="StartAnatomyGame">
@@ -64,6 +85,50 @@
                         <div class="d-flex align-center justify-space-between mt-3">
                             <span class="xp-tag">+30 XP</span>
                             <span class="play-cta-pill purple">@Loc["games_play_btn"]</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Game 5 (NEW): Night Lights Detective -->
+            <div class="game-launcher-card card-navy pa-4 rounded-2xl shadow-sm" @onclick="StartNightLightsGame">
+                <div class="d-flex align-center gap-3">
+                    <div class="game-icon-box bg-night">🌙</div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-center justify-space-between">
+                            <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">
+                                @(IsTr ? "Gece Fenerleri Dedektifi" : "Night Lights Detective")
+                            </MudText>
+                            <span class="best-score-chip">🏆 @Loc.Get("games_best_score", StateStore.GetMiniGameHighScore("nightlights"))</span>
+                        </div>
+                        <MudText Typo="Typo.caption" Class="text-secondary d-block mt-1">
+                            @(IsTr ? "Karanlık denizde sadece kırmızı, yeşil ve beyaz ışıklara bakıp teknenin yönünü çöz!" : "Decode red, green & white night navigation lights on the dark horizon!")
+                        </MudText>
+                        <div class="d-flex align-center justify-space-between mt-3">
+                            <span class="xp-tag">+30 XP</span>
+                            <span class="play-cta-pill navy">@Loc["games_play_btn"]</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Game 6 (NEW): VHF Radio & NATO Phonetic -->
+            <div class="game-launcher-card card-rose pa-4 rounded-2xl shadow-sm" @onclick="StartVhfGame">
+                <div class="d-flex align-center gap-3">
+                    <div class="game-icon-box bg-rose-soft">📻</div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-center justify-space-between">
+                            <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">
+                                @(IsTr ? "VHF Telsiz & Fonetik Alfabe" : "VHF Radio & NATO Phonetic")
+                            </MudText>
+                            <span class="best-score-chip">🏆 @Loc.Get("games_best_score", StateStore.GetMiniGameHighScore("vhf"))</span>
+                        </div>
+                        <MudText Typo="Typo.caption" Class="text-secondary d-block mt-1">
+                            @(IsTr ? "Kanal 16, MAYDAY, PAN-PAN, marina çağrısı ve Alfa-Bravo-Charlie pratiği!" : "Master Channel 16, MAYDAY, PAN-PAN, marina calls & Alfa-Bravo-Charlie!")
+                        </MudText>
+                        <div class="d-flex align-center justify-space-between mt-3">
+                            <span class="xp-tag">+30 XP</span>
+                            <span class="play-cta-pill rose">@Loc["games_play_btn"]</span>
                         </div>
                     </div>
                 </div>
@@ -468,6 +533,201 @@
             <WindWidget OnSuccessfulTrim="OnWindTrainerSuccess" />
         </div>
     }
+    else if (_activeGame == GameMode.NightLights)
+    {
+        <!-- ==================== GAME 5: NIGHT LIGHTS DETECTIVE ==================== -->
+        <div class="mini-game-shell pb-16">
+            <div class="d-flex justify-space-between align-center mb-3">
+                <button class="back-pill-btn" @onclick="ReturnToHub">← @Loc["games_back_hub"]</button>
+                <div class="d-flex align-center gap-2">
+                    <span class="score-pill">🌙 @_nightScore</span>
+                    <span class="round-pill">@Math.Min(_nightIndex + 1, _nightScenarios.Count)/@_nightScenarios.Count</span>
+                </div>
+            </div>
+
+            @if (_nightFinished)
+            {
+                <div class="result-card bg-white rounded-2xl pa-6 text-center shadow-sm">
+                    <SaltyMascot Mood="cool" SizePx="96" />
+                    <MudText Typo="Typo.h5" Class="fw-bold text-navy font-outfit mt-3">
+                        @(IsTr ? "Gece Seyri Dedektifi!" : "Night Watch Master!")
+                    </MudText>
+                    <MudText Typo="Typo.body2" Class="text-secondary mt-1 mb-4">
+                        @(IsTr ? $"Skorun: {_nightScore} / {_nightScenarios.Count * 20} puan! (+30 XP)" : $"Score: {_nightScore} / {_nightScenarios.Count * 20} pts! (+30 XP)")
+                    </MudText>
+                    <div class="d-flex gap-3">
+                        <button class="fun-btn fun-btn-primary flex-grow-1" @onclick="StartNightLightsGame">@(IsTr ? "Tekrar Oyna 🔄" : "Play Again 🔄")</button>
+                        <button class="fun-btn fun-btn-light flex-grow-1" @onclick="ReturnToHub">@Loc["games_back_hub"]</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                var nl = _nightScenarios[_nightIndex];
+                <div class="bg-white rounded-2xl pa-4 shadow-sm mb-3">
+                    <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy font-outfit mb-2">
+                        🌙 @(IsTr ? "Karanlık ufukta şu ışıkları görüyorsun — bu tekne ne yapıyor?" : "You spot these lights on the dark horizon — what is this vessel doing?")
+                    </MudText>
+
+                    <!-- Atmospheric Dark Sea SVG with Realistic Glowing Lights -->
+                    <div class="rounded-xl overflow-hidden mb-3" style="border: 2px solid #1e293b;">
+                        <svg viewBox="0 0 320 180" width="100%" height="auto" style="display:block;">
+                            <defs>
+                                <linearGradient id="nightSky" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#020617" />
+                                    <stop offset="65%" stop-color="#0f172a" />
+                                    <stop offset="100%" stop-color="#1e293b" />
+                                </linearGradient>
+                                <radialGradient id="glowRed">
+                                    <stop offset="0%" stop-color="#ef4444" stop-opacity="1" />
+                                    <stop offset="40%" stop-color="#ef4444" stop-opacity="0.45" />
+                                    <stop offset="100%" stop-color="#ef4444" stop-opacity="0" />
+                                </radialGradient>
+                                <radialGradient id="glowGreen">
+                                    <stop offset="0%" stop-color="#22c55e" stop-opacity="1" />
+                                    <stop offset="40%" stop-color="#22c55e" stop-opacity="0.45" />
+                                    <stop offset="100%" stop-color="#22c55e" stop-opacity="0" />
+                                </radialGradient>
+                                <radialGradient id="glowWhite">
+                                    <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+                                    <stop offset="40%" stop-color="#e0f2fe" stop-opacity="0.5" />
+                                    <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+                                </radialGradient>
+                            </defs>
+                            <rect width="320" height="120" fill="url(#nightSky)" />
+                            <!-- Stars & Crescent Moon -->
+                            <circle cx="42" cy="24" r="1.2" fill="#e2e8f0" opacity="0.7" />
+                            <circle cx="96" cy="18" r="1.5" fill="#e2e8f0" opacity="0.6" />
+                            <circle cx="215" cy="28" r="1.2" fill="#e2e8f0" opacity="0.8" />
+                            <circle cx="275" cy="26" r="10" fill="#fef08a" opacity="0.85" />
+                            <circle cx="279" cy="23" r="9" fill="#060d20" />
+                            <!-- Dark Sea -->
+                            <rect y="120" width="320" height="60" fill="#082f49" />
+                            <line x1="0" y1="120" x2="320" y2="120" stroke="#1e3a5f" stroke-width="1.5" />
+
+                            <!-- Subtle boat silhouette revealed after answering -->
+                            @if (_nightAnswered)
+                            {
+                                <path d="M 110,118 L 210,118 L 196,130 L 124,130 Z" fill="#334155" stroke="#64748b" stroke-width="1.5" />
+                            }
+
+                            <!-- Lights from scenario -->
+                            @foreach (var light in nl.Lights)
+                            {
+                                var grad = light.Color == "red" ? "url(#glowRed)" : light.Color == "green" ? "url(#glowGreen)" : "url(#glowWhite)";
+                                var core = light.Color == "red" ? "#f87171" : light.Color == "green" ? "#4ade80" : "#ffffff";
+                                <circle cx="@light.X" cy="@light.Y" r="22" fill="@grad" />
+                                <circle cx="@light.X" cy="@light.Y" r="5" fill="@core" />
+                                <!-- Water reflection shimmer -->
+                                <ellipse cx="@light.X" cy="136" rx="10" ry="3" fill="@core" opacity="0.28" />
+                            }
+                        </svg>
+                    </div>
+
+                    @if (!_nightAnswered)
+                    {
+                        var opts = IsTr ? nl.OptionsTr : nl.OptionsEn;
+                        <div class="d-flex flex-column gap-2">
+                            @foreach (var opt in opts)
+                            {
+                                <button class="mini-choice-btn" @onclick="() => AnswerNightLights(opt)">@opt</button>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="feedback-pill @(_nightLastCorrect ? "right" : "wrong") pa-3 rounded-xl mb-3">
+                            <div class="fw-bold mb-1">
+                                @(_nightLastCorrect ? (IsTr ? "✅ Harika Gözlem! (+20 puan)" : "✅ Sharp Eyes! (+20 pts)") : (IsTr ? "❌ Doğrusu:" : "❌ Correct Answer:"))
+                                @if (!_nightLastCorrect)
+                                {
+                                    <span> @(IsTr ? nl.CorrectTr : nl.CorrectEn)</span>
+                                }
+                            </div>
+                            <div style="font-size: 0.84rem; font-weight: 500;">@(IsTr ? nl.ExplainTr : nl.ExplainEn)</div>
+                        </div>
+                        <button class="fun-btn fun-btn-primary w-full" @onclick="NextNightLights">
+                            @(IsTr ? "Sıradaki Gece Gözlemi →" : "Next Horizon Sighting →")
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    }
+    else if (_activeGame == GameMode.VhfRadio)
+    {
+        <!-- ==================== GAME 6: VHF RADIO & NATO PHONETIC ==================== -->
+        <div class="mini-game-shell pb-16">
+            <div class="d-flex justify-space-between align-center mb-3">
+                <button class="back-pill-btn" @onclick="ReturnToHub">← @Loc["games_back_hub"]</button>
+                <div class="d-flex align-center gap-2">
+                    <span class="score-pill">📻 @_vhfScore</span>
+                    <span class="round-pill">@Math.Min(_vhfIndex + 1, _vhfScenarios.Count)/@_vhfScenarios.Count</span>
+                </div>
+            </div>
+
+            @if (_vhfFinished)
+            {
+                <div class="result-card bg-white rounded-2xl pa-6 text-center shadow-sm">
+                    <SaltyMascot Mood="excited" SizePx="96" />
+                    <MudText Typo="Typo.h5" Class="fw-bold text-navy font-outfit mt-3">
+                        @(IsTr ? "Telsiz Operatörü Kaptan!" : "VHF Radio Pro!")
+                    </MudText>
+                    <MudText Typo="Typo.body2" Class="text-secondary mt-1 mb-4">
+                        @(IsTr ? $"Skorun: {_vhfScore} / {_vhfScenarios.Count * 20} puan! (+30 XP)" : $"Score: {_vhfScore} / {_vhfScenarios.Count * 20} pts! (+30 XP)")
+                    </MudText>
+                    <div class="d-flex gap-3">
+                        <button class="fun-btn fun-btn-primary flex-grow-1" @onclick="StartVhfGame">@(IsTr ? "Tekrar Oyna 🔄" : "Play Again 🔄")</button>
+                        <button class="fun-btn fun-btn-light flex-grow-1" @onclick="ReturnToHub">@Loc["games_back_hub"]</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                var vhf = _vhfScenarios[_vhfIndex];
+                <div class="bg-white rounded-2xl pa-4 shadow-sm mb-3">
+                    <!-- Marine VHF Radio Screen Display -->
+                    <div class="vhf-radio-bezel rounded-2xl pa-4 mb-3">
+                        <div class="d-flex justify-space-between align-center mb-2">
+                            <span class="vhf-ch-badge">@vhf.ChannelBadge</span>
+                            <span class="vhf-signal">📶 25W • INTL</span>
+                        </div>
+                        <div class="vhf-lcd-screen pa-3 rounded-xl">
+                            <div class="vhf-lcd-title">@(IsTr ? vhf.PromptTitleTr : vhf.PromptTitleEn)</div>
+                            <div class="vhf-lcd-msg mt-1">@(IsTr ? vhf.PromptBodyTr : vhf.PromptBodyEn)</div>
+                        </div>
+                    </div>
+
+                    @if (!_vhfAnswered)
+                    {
+                        var opts = IsTr ? vhf.OptionsTr : vhf.OptionsEn;
+                        <div class="d-flex flex-column gap-2">
+                            @foreach (var opt in opts)
+                            {
+                                <button class="mini-choice-btn" @onclick="() => AnswerVhf(opt)">🎙️ @opt</button>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="feedback-pill @(_vhfLastCorrect ? "right" : "wrong") pa-3 rounded-xl mb-3">
+                            <div class="fw-bold mb-1">
+                                @(_vhfLastCorrect ? (IsTr ? "✅ Anlaşıldı, Tamam! (+20 puan)" : "✅ Roger That! (+20 pts)") : (IsTr ? "❌ Doğru Çağrı:" : "❌ Correct Call:"))
+                                @if (!_vhfLastCorrect)
+                                {
+                                    <span> @(IsTr ? vhf.CorrectTr : vhf.CorrectEn)</span>
+                                }
+                            </div>
+                            <div style="font-size: 0.84rem; font-weight: 500;">@(IsTr ? vhf.ExplainTr : vhf.ExplainEn)</div>
+                        </div>
+                        <button class="fun-btn fun-btn-primary w-full" @onclick="NextVhf">
+                            @(IsTr ? "Sıradaki Telsiz Çağrısı →" : "Next Radio Call →")
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    }
 </div>
 
 <style>
@@ -673,6 +933,91 @@
     .result-card {
         border: 2px solid #bae6fd;
     }
+    .exam-featured-card {
+        background: linear-gradient(135deg, #0f172a 0%, #0369a1 58%, #0284c7 100%);
+        border: 2px solid #38bdf8;
+        border-bottom: 5px solid #0f172a;
+        transition: all 0.15s ease;
+    }
+    .exam-featured-card:active { transform: translateY(2px); }
+    .exam-icon-circle {
+        width: 56px;
+        height: 56px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.18);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.9rem;
+        flex-shrink: 0;
+    }
+    .exam-status-chip {
+        background: #f59e0b;
+        color: #0f172a;
+        font-size: 0.7rem;
+        font-weight: 900;
+        padding: 3px 9px;
+        border-radius: 99px;
+    }
+    .bg-night { background: #1e293b; }
+    .bg-rose-soft { background: #ffe4e6; }
+    .game-launcher-card.card-navy:hover { border-color: #334155; }
+    .game-launcher-card.card-rose:hover { border-color: #fb7185; }
+    .play-cta-pill.navy { background: #1e293b; box-shadow: 0 3px 0 #020617; }
+    .play-cta-pill.rose { background: #f43f5e; box-shadow: 0 3px 0 #be123c; }
+    .mini-choice-btn {
+        width: 100%;
+        text-align: left;
+        padding: 12px 14px;
+        border: 2px solid #e2e8f0;
+        border-bottom: 4px solid #cbd5e1;
+        border-radius: 14px;
+        background: #ffffff;
+        color: #0f172a;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.88rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.14s ease;
+    }
+    .mini-choice-btn:active { transform: translateY(2px); border-bottom-width: 2px; }
+    .mini-choice-btn:hover { border-color: #0ea5e9; background: #f0f9ff; }
+    .vhf-radio-bezel {
+        background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+        border: 2px solid #334155;
+        color: #ffffff;
+    }
+    .vhf-ch-badge {
+        background: #f43f5e;
+        color: #ffffff;
+        font-size: 0.76rem;
+        font-weight: 900;
+        padding: 3px 10px;
+        border-radius: 8px;
+        letter-spacing: 0.05em;
+    }
+    .vhf-signal {
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #94a3b8;
+    }
+    .vhf-lcd-screen {
+        background: #064e3b;
+        border: 2px solid #10b981;
+        color: #ecfdf5;
+    }
+    .vhf-lcd-title {
+        font-size: 0.78rem;
+        font-weight: 800;
+        color: #6ee7b7;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    .vhf-lcd-msg {
+        font-size: 0.92rem;
+        font-weight: 700;
+        line-height: 1.45;
+    }
     .w-full { width: 100%; }
     .uppercase { text-transform: uppercase; letter-spacing: 0.05em; }
     .text-navy { color: #0f172a !important; }
@@ -682,11 +1027,40 @@
 </style>
 
 @code {
-    private enum GameMode { Hub, Anatomy, Colregs, Knots, Wind }
+    private enum GameMode { Hub, Anatomy, Colregs, Knots, Wind, NightLights, VhfRadio }
 
     private GameMode _activeGame = GameMode.Hub;
     private bool _showConfetti = false;
     private bool IsTr => Loc.CurrentLanguage == "tr";
+
+    // Game 5: Night Lights Detective
+    private record NavLightDot(int X, int Y, string Color);
+    private record NightLightScenario(
+        List<NavLightDot> Lights,
+        List<string> OptionsTr, List<string> OptionsEn,
+        string CorrectTr, string CorrectEn,
+        string ExplainTr, string ExplainEn);
+    private List<NightLightScenario> _nightScenarios = new();
+    private int _nightIndex = 0;
+    private int _nightScore = 0;
+    private bool _nightAnswered = false;
+    private bool _nightLastCorrect = false;
+    private bool _nightFinished = false;
+
+    // Game 6: VHF Radio & NATO Phonetic
+    private record VhfScenario(
+        string ChannelBadge,
+        string PromptTitleTr, string PromptTitleEn,
+        string PromptBodyTr, string PromptBodyEn,
+        List<string> OptionsTr, List<string> OptionsEn,
+        string CorrectTr, string CorrectEn,
+        string ExplainTr, string ExplainEn);
+    private List<VhfScenario> _vhfScenarios = new();
+    private int _vhfIndex = 0;
+    private int _vhfScore = 0;
+    private bool _vhfAnswered = false;
+    private bool _vhfLastCorrect = false;
+    private bool _vhfFinished = false;
 
     // Game 1: Anatomy
     private record AnatomyTarget(string Id, string NameTr, string NameEn, string HintTr, string HintEn);
@@ -981,6 +1355,201 @@
         await SoundFx.PlayCorrectAsync();
         StateStore.RecordMiniGameScore("wind", _windChallengeScore, 10);
         Snackbar.Add(IsTr ? "Mükemmel trim! +10 Düğüm XP! 🌬️" : "Perfect sail trim! +10 Knots XP! 🌬️", Severity.Success);
+    }
+
+    private async Task GoToExam()
+    {
+        await SoundFx.PlayClickAsync();
+        Navigation.NavigateTo("/exam");
+    }
+
+    private async Task StartNightLightsGame()
+    {
+        await SoundFx.PlayClickAsync();
+        _nightScenarios = new()
+        {
+            new(
+                new() { new(138, 108, "red"), new(182, 108, "green") },
+                new() { "Yelkenli doğrudan sana doğru geliyor!", "Tekne senden uzaklaşıyor", "Tekne sağdan sola geçiyor", "Tekne demirlemiş duruyor" },
+                new() { "A sailboat is heading straight toward you!", "A boat is moving away", "A boat is crossing right-to-left", "A vessel is at anchor" },
+                "Yelkenli doğrudan sana doğru geliyor!", "A sailboat is heading straight toward you!",
+                "Hem kırmızı (iskele) hem yeşil (sancak) feneri üstte beyaz ışık olmadan görüyorsan o bir yelkenlidir ve tam sana doğru geliyor!",
+                "Seeing both Red and Green sidelights with no white masthead light means a sailboat is coming straight toward you!"
+            ),
+            new(
+                new() { new(160, 74, "white"), new(138, 108, "red"), new(182, 108, "green") },
+                new() { "Motorlu tekne doğrudan sana doğru geliyor!", "Yelkenli senden uzaklaşıyor", "Demirli bir tekne", "Liman şamandırası" },
+                new() { "A powerboat is heading straight toward you!", "A sailboat moving away", "An anchored vessel", "A harbor buoy" },
+                "Motorlu tekne doğrudan sana doğru geliyor!", "A powerboat is heading straight toward you!",
+                "Kırmızı + Yeşil yan fenerlerin ÜSTÜNDE beyaz silyon feneri varsa o tekne MOTORLA çalışıyor ve sana doğru geliyor!",
+                "A white masthead light ABOVE both Red & Green sidelights means a power-driven boat heading straight at you!"
+            ),
+            new(
+                new() { new(160, 108, "red") },
+                new() { "Yelkenlinin İSKELE (sol) yanını görüyorsun — sağdan sola geçiyor", "Yelkenlinin SANCAK (sağ) yanını görüyorsun", "Tekne senden uzaklaşıyor", "Tekne demirlemiş" },
+                new() { "You see a sailboat's PORT (left) side — crossing right-to-left", "You see its STARBOARD (right) side", "It is moving away", "It is anchored" },
+                "Yelkenlinin İSKELE (sol) yanını görüyorsun — sağdan sola geçiyor", "You see a sailboat's PORT (left) side — crossing right-to-left",
+                "Sadece KIRMIZI ışık = İskele (Sol) yanı! Yani tekne senin önünden sağdan sola doğru geçiyor (kırmızı = dur/dikkat!).",
+                "Red light only = Port (Left) side! The boat is crossing right-to-left in front of you—remember 'Red means stop/caution!'"
+            ),
+            new(
+                new() { new(160, 108, "green") },
+                new() { "Yelkenlinin SANCAK (sağ) yanını görüyorsun — soldan sağa geçiyor", "Yelkenlinin İSKELE yanını görüyorsun", "Doğrudan sana geliyor", "Demirlemiş" },
+                new() { "You see a sailboat's STARBOARD (right) side — crossing left-to-right", "You see its PORT side", "Heading straight at you", "Anchored" },
+                "Yelkenlinin SANCAK (sağ) yanını görüyorsun — soldan sağa geçiyor", "You see a sailboat's STARBOARD (right) side — crossing left-to-right",
+                "Sadece YEŞİL ışık = Sancak (Sağ) yanı! Tekne soldan sağa doğru ilerliyor.",
+                "Green light only = Starboard (Right) side! The sailboat is crossing left-to-right ahead of you."
+            ),
+            new(
+                new() { new(160, 108, "white") },
+                new() { "Bir teknenin arkası (Pupa feneri) veya demirli tekne", "Doğrudan sana gelen motorlu tekne", "Sadece iskele yanı", "Acil durum işareti" },
+                new() { "A vessel's stern (moving away) or an anchored boat", "Powerboat coming straight at you", "Port side only", "Distress signal" },
+                "Bir teknenin arkası (Pupa feneri) veya demirli tekne", "A vessel's stern (moving away) or an anchored boat",
+                "Tek bir beyaz ışık ya önündeki teknenin arka (pupa) feneridir ya da demirlemiş bir teknenin her yönden görünen demir feneridir!",
+                "A single steady white light means you're either looking at a boat's stern (overtaking) or an anchored boat!"
+            )
+        };
+
+        _activeGame = GameMode.NightLights;
+        _nightIndex = 0;
+        _nightScore = 0;
+        _nightAnswered = false;
+        _nightFinished = false;
+        _showConfetti = false;
+    }
+
+    private async Task AnswerNightLights(string opt)
+    {
+        var nl = _nightScenarios[_nightIndex];
+        var correct = IsTr ? nl.CorrectTr : nl.CorrectEn;
+        _nightAnswered = true;
+        _nightLastCorrect = opt == correct;
+        if (_nightLastCorrect)
+        {
+            _nightScore += 20;
+            await SoundFx.PlayCorrectAsync();
+        }
+        else
+        {
+            await SoundFx.PlayWrongAsync();
+        }
+    }
+
+    private async Task NextNightLights()
+    {
+        await SoundFx.PlayClickAsync();
+        _nightAnswered = false;
+        _nightIndex++;
+        if (_nightIndex >= _nightScenarios.Count)
+        {
+            _nightFinished = true;
+            _showConfetti = true;
+            await SoundFx.PlayVictoryAsync();
+            StateStore.RecordMiniGameScore("nightlights", _nightScore, 30);
+            Snackbar.Add(IsTr ? "Gece Fenerleri tamamlandı! +30 XP! 🌙" : "Night Lights Detective complete! +30 XP! 🌙", Severity.Success);
+        }
+    }
+
+    private async Task StartVhfGame()
+    {
+        await SoundFx.PlayClickAsync();
+        _vhfScenarios = new()
+        {
+            new(
+                "CH 16 • ACİL",
+                "Acil Durum Kanalı", "Emergency Channel",
+                "Tekneniz su alıyor ve batma tehlikesi var! Hangi VHF kanalından hangi çağrıyı yaparsınız?",
+                "Your boat is taking on water with immediate danger to life! Which channel & call do you transmit?",
+                new() { "Kanal 16 — 3 kez 'MAYDAY'", "Kanal 72 — 3 kez 'MERHABA'", "Kanal 16 — 'SECURITE'", "Kanal 1 — 'PAN-PAN'" },
+                new() { "Channel 16 — 'MAYDAY' 3 times", "Channel 72 — 'HELLO' 3 times", "Channel 16 — 'SECURITE'", "Channel 1 — 'PAN-PAN'" },
+                "Kanal 16 — 3 kez 'MAYDAY'", "Channel 16 — 'MAYDAY' 3 times",
+                "MAYDAY yalnızca can veya tekne için ACİL/AĞIR tehlike anında Kanal 16'dan 3 kez tekrar edilerek yapılır!",
+                "MAYDAY (spoken 3 times on Channel 16) is strictly for grave and imminent danger to life or vessel!"
+            ),
+            new(
+                "CH 16 • İVEDİLİK",
+                "Motor Arızası (Batma Tehlikesi Yok)", "Engine Failure (Not Sinking)",
+                "Açık denizde motorunuz bozuldu, sürükleniyorsunuz ama acil hayati tehlike yok. Yardım/çekilme için hangi çağrı yapılır?",
+                "Your engine failed offshore and you need a tow, with no immediate danger to life. Which call do you use?",
+                new() { "3 kez 'PAN-PAN' (Kanal 16)", "3 kez 'MAYDAY'", "Hiç çağrı yapılmaz", "3 kez 'SECURITE'" },
+                new() { "'PAN-PAN' 3 times (Channel 16)", "'MAYDAY' 3 times", "No radio call", "'SECURITE' 3 times" },
+                "3 kez 'PAN-PAN' (Kanal 16)", "'PAN-PAN' 3 times (Channel 16)",
+                "PAN-PAN (Pan-Pan okunur) acil yardım gereken ama henüz hayati tehlike olmayan 'İvedilik' çağrısıdır!",
+                "PAN-PAN is the Urgency call—serious situation needing assistance, without immediate threat to life!"
+            ),
+            new(
+                "CH 72 / 73 • MARİNA",
+                "Marina Giriş İzni", "Marina Berth Request",
+                "Yalıkavak veya Göcek Marinaya yanaşmak için palamar botu isteyeceksiniz. Hangi kanaldan çağrı yaparsınız?",
+                "You are approaching a marina and need mooring assistance from the marina dinghy. Which channel?",
+                new() { "Marinanın çalışma kanalından (örn. Kanal 72 veya 73)", "Kanal 16'dan uzun uzun konuşarak", "Sadece korna çalarak", "Telsizi kapatarak" },
+                new() { "The marina's working channel (e.g. Ch 72 or 73)", "Chatting for 5 minutes on Ch 16", "Only honking", "Turning off VHF" },
+                "Marinanın çalışma kanalından (örn. Kanal 72 veya 73)", "The marina's working channel (e.g. Ch 72 or 73)",
+                "Kanal 16 asla sohbet veya marina girişi için meşgul edilmez! Keşfet → Limanlar'da her marinanın VHF kanalı yazar!",
+                "Never tie up Channel 16 for docking! Check Explore → Marinas for each harbor's dedicated VHF working channel!"
+            ),
+            new(
+                "NATO FONETİK",
+                "Tekne Adını Kodla!", "Spell Boat Name!",
+                "Telsizde cızırtı var! Teknenizin adı 'EGE'. Uluslararası NATO Fonetik Alfabesiyle nasıl kodlarsınız?",
+                "Radio reception is static! Spell the boat name 'SEA' using the NATO Phonetic Alphabet:",
+                new() { "Echo — Golf — Echo", "Elma — Gemi — Elma", "Easy — Good — Easy", "Echo — Gamma — Echo" },
+                new() { "Sierra — Echo — Alfa", "Sam — Easy — Apple", "Sugar — Echo — Alpha", "South — East — Anchor" },
+                "Echo — Golf — Echo", "Sierra — Echo — Alfa",
+                "Uluslararası fonetik alfabe (Alfa, Bravo, Charlie, Delta, Echo, Foxtrot, Golf...) tüm denizcilerin ortak dilidir!",
+                "NATO Phonetic Alphabet (Alfa, Bravo, Charlie, Delta, Echo... Sierra!) ensures crystal-clear radio spelling!"
+            ),
+            new(
+                "CH 16 • PROSEDÜR",
+                "Konuşmayı Bitirme Sözü", "Ending a Transmission",
+                "Telsizde mesajınızı söylediniz ve karşı taraftan CEVAP BEKLİYORSUNUZ. Cümle sonunda ne dersiniz?",
+                "You finished speaking on VHF and are WAITING for the other station to reply. What word do you say?",
+                new() { "'Tamam' (Over)", "'Tamam, Kapadım' (Out)", "'Bay bay'", "'Sessizlik'" },
+                new() { "'Over'", "'Out'", "'Bye-bye'", "'Silence'" },
+                "'Tamam' (Over)", "'Over'",
+                "'Over / Tamam' = Sıra sende, cevap bekliyorum! 'Out / Kapadım' = Görüşme bitti, cevap beklemiyorum! (İkisi aynı anda söylenmez!)",
+                "'Over' = My turn is done, awaiting your reply. 'Out' = Conversation ended. (Never say 'Over and Out' together!)"
+            )
+        };
+
+        _activeGame = GameMode.VhfRadio;
+        _vhfIndex = 0;
+        _vhfScore = 0;
+        _vhfAnswered = false;
+        _vhfFinished = false;
+        _showConfetti = false;
+    }
+
+    private async Task AnswerVhf(string opt)
+    {
+        var vhf = _vhfScenarios[_vhfIndex];
+        var correct = IsTr ? vhf.CorrectTr : vhf.CorrectEn;
+        _vhfAnswered = true;
+        _vhfLastCorrect = opt == correct;
+        if (_vhfLastCorrect)
+        {
+            _vhfScore += 20;
+            await SoundFx.PlayCorrectAsync();
+        }
+        else
+        {
+            await SoundFx.PlayWrongAsync();
+        }
+    }
+
+    private async Task NextVhf()
+    {
+        await SoundFx.PlayClickAsync();
+        _vhfAnswered = false;
+        _vhfIndex++;
+        if (_vhfIndex >= _vhfScenarios.Count)
+        {
+            _vhfFinished = true;
+            _showConfetti = true;
+            await SoundFx.PlayVictoryAsync();
+            StateStore.RecordMiniGameScore("vhf", _vhfScore, 30);
+            Snackbar.Add(IsTr ? "VHF Telsiz eğitimi tamamlandı! +30 XP! 📻" : "VHF Radio Pro complete! +30 XP! 📻", Severity.Success);
+        }
     }
 
     private async Task ReturnToHub()

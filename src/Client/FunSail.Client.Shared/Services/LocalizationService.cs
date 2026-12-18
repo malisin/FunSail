@@ -216,7 +216,8 @@ namespace FunSail.Client.Shared.Services
                     new("halfway_hero", "Yarı Yol Kaptanı", "En az 4 eğitim adasını tamamladın.", "🧭", 200, s => s.CompletedLessons.Count >= 4),
                     new("custom_ship", "Tersane Tasarımcısı", "Mağazadan yeni bir tekne görünümü açtın.", "🏴‍☠️", 120, s => s.UnlockedSkins.Count > 1),
                     new("sim_master", "Manevra Dehası", "4 farklı simülatör senaryosunu başardın.", "⛵", 250, s => s.CompletedSimulators.Count >= 4),
-                    new("grand_admiral", "Büyük Amiral", "Tüm 8 eğitim adasını bitirdin!", "👑", 500, s => s.CompletedLessons.Count >= 8)
+                    new("grand_admiral", "Büyük Amiral", "Tüm 8 eğitim adasını bitirdin!", "👑", 500, s => s.CompletedLessons.Count >= 8),
+                    new("certified_captain", "Sertifikalı Kaptan", "FunSail Kaptanlık Sınavında %80+ başarı sağladın!", "🎓", 100, s => s.CaptainExamPassed)
                 };
             }
             else
@@ -232,7 +233,8 @@ namespace FunSail.Client.Shared.Services
                     new("halfway_hero", "Mid-Voyage Skipper", "Completed at least 4 sailing islands.", "🧭", 200, s => s.CompletedLessons.Count >= 4),
                     new("custom_ship", "Shipyard Stylist", "Unlocked a custom boat skin in the shop.", "🏴‍☠️", 120, s => s.UnlockedSkins.Count > 1),
                     new("sim_master", "Maneuver Master", "Completed 4 different simulator scenarios.", "⛵", 250, s => s.CompletedSimulators.Count >= 4),
-                    new("grand_admiral", "Grand Admiral", "Conquered all 8 sailing islands!", "👑", 500, s => s.CompletedLessons.Count >= 8)
+                    new("grand_admiral", "Grand Admiral", "Conquered all 8 sailing islands!", "👑", 500, s => s.CompletedLessons.Count >= 8),
+                    new("certified_captain", "Certified Captain", "Scored 80%+ on the FunSail Captain's Exam!", "🎓", 100, s => s.CaptainExamPassed)
                 };
             }
         }

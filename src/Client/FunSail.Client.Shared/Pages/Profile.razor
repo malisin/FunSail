@@ -55,6 +55,28 @@
         </div>
     </div>
 
+    <!-- Captain's Certificate / Exam Banner -->
+    <div class="cert-banner-card rounded-2xl pa-4 mb-5 shadow-sm d-flex align-center justify-space-between gap-3 pointer"
+         style="background: linear-gradient(135deg, #0f172a 0%, #0369a1 100%); color: #ffffff;"
+         @onclick='() => Navigation.NavigateTo("/exam")'>
+        <div class="d-flex align-center gap-3">
+            <span style="font-size: 2rem;">@(StateStore.CaptainExamPassed ? "📜" : "🎓")</span>
+            <div>
+                <MudText Typo="Typo.subtitle2" Class="fw-bold font-outfit">
+                    @(StateStore.CaptainExamPassed
+                        ? (Loc.CurrentLanguage == "tr" ? "Kaptanlık Sertifikan Hazır!" : "Your Captain Certificate is Ready!")
+                        : (Loc.CurrentLanguage == "tr" ? "Kaptanlık Sınavına Gir!" : "Take the Captain's Exam!"))
+                </MudText>
+                <MudText Typo="Typo.caption" Style="color: #bae6fd;">
+                    @(StateStore.CaptainExamPassed
+                        ? (Loc.CurrentLanguage == "tr" ? $"En iyi skor: %{StateStore.CaptainExamBestScore} • Görüntülemek için dokun" : $"Best score: {StateStore.CaptainExamBestScore}% • Tap to view")
+                        : (Loc.CurrentLanguage == "tr" ? "15 soruluk ADB/ASA denemesiyle sertifikanı aç (+100 XP)" : "Pass the 15-question exam to unlock your certificate (+100 XP)"))
+                </MudText>
+            </div>
+        </div>
+        <MudIcon Icon="@Icons.Material.Filled.ArrowForwardIos" Size="Size.Small" Style="color: #fde047;" />
+    </div>
+
     <!-- Real Shipyard Shop & Boat Skins -->
     <div class="shop-section bg-white border border-light rounded-2xl pa-4 shadow-sm mb-5">
         <div class="d-flex justify-space-between align-center mb-3">

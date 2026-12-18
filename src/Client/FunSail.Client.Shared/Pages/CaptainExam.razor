@@ -1,0 +1,448 @@
+@page "/exam"
+@layout MainLayout
+@implements IDisposable
+@inject UserStateStore StateStore
+@inject SoundFxService SoundFx
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<ConfettiBurst Active="@(_phase == ExamPhase.Result && _passed)" />
+
+<div class="exam-page-container px-4 py-4 pb-20">
+    <!-- Top Back Bar -->
+    <div class="d-flex justify-space-between align-center mb-3">
+        <button class="back-pill-btn" @onclick="GoBack">← @(IsTr ? "Oyunlara Dön" : "Back to Games")</button>
+        @if (_phase == ExamPhase.InProgress)
+        {
+            <span class="timer-pill">⏱️ @FormatTime(_elapsedSeconds)</span>
+        }
+        else if (StateStore.CaptainExamBestScore > 0)
+        {
+            <span class="best-exam-pill">🏆 @(IsTr ? $"En İyi: %{StateStore.CaptainExamBestScore}" : $"Best: {StateStore.CaptainExamBestScore}%")</span>
+        }
+    </div>
+
+    @if (_phase == ExamPhase.Intro)
+    {
+        <!-- Intro & Certificate Preview -->
+        <div class="exam-hero-card rounded-2xl pa-5 text-white shadow-md mb-4 text-center">
+            <div class="d-flex justify-center mb-2">
+                <SaltyMascot Mood="@(StateStore.CaptainExamPassed ? "cool" : "excited")" SizePx="92" />
+            </div>
+            <span class="exam-badge-pill">ADB / ASA 101</span>
+            <MudText Typo="Typo.h5" Class="fw-bold font-outfit mt-2">
+                @(IsTr ? "FunSail Kaptanlık Sınavı" : "FunSail Captain's Exam")
+            </MudText>
+            <MudText Typo="Typo.caption" Style="opacity: 0.92;" Class="d-block mt-1">
+                @(IsTr ? "8 adadan karma 15 gerçek denizcilik sorusu! %80 ve üzeri al, ismine özel Kaptanlık Sertifikanı kazan!" : "15 randomized questions across all 8 islands! Score 80%+ to earn your personalized Captain Certificate!")
+            </MudText>
+        </div>
+
+        <!-- Exam Rules Summary -->
+        <div class="bg-white rounded-2xl pa-4 border border-light shadow-sm mb-4">
+            <div class="exam-rule-row">
+                <span>📝</span>
+                <span>@(IsTr ? "15 karma soru (Tekne, Rüzgar, Bağlar, COLREGs, Hava, Demirleme)" : "15 mixed questions (Boat, Wind, Knots, COLREGs, Weather, Anchoring)")</span>
+            </div>
+            <div class="exam-rule-row">
+                <span>🎯</span>
+                <span>@(IsTr ? "Başarı barajı: En az 12/15 (%80)" : "Passing score: At least 12/15 (80%)")</span>
+            </div>
+            <div class="exam-rule-row">
+                <span>🏆</span>
+                <span>@(IsTr ? "Ödül: +100 Düğüm XP + İsmine Özel Dijital Kaptanlık Belgesi" : "Reward: +100 Knots XP + Personalized Digital Captain Certificate")</span>
+            </div>
+        </div>
+
+        <button class="fun-btn fun-btn-primary w-full mb-3" style="font-size: 1rem;" @onclick="StartExam">
+            🎓 @(IsTr ? "Sınava Başla!" : "Start Captain's Exam!")
+        </button>
+
+        @if (StateStore.CaptainExamPassed)
+        {
+            <button class="fun-btn fun-btn-warning w-full" @onclick="ViewSavedCertificate">
+                📜 @(IsTr ? "Kaptanlık Sertifikamı Görüntüle" : "View My Captain Certificate")
+            </button>
+        }
+    }
+    else if (_phase == ExamPhase.InProgress)
+    {
+        var q = _examQuestions[_currentIndex];
+        <div class="bg-white rounded-2xl pa-4 border border-light shadow-sm">
+            <div class="d-flex justify-space-between align-center mb-2">
+                <span class="q-counter">@(IsTr ? $"Soru {_currentIndex + 1} / {_examQuestions.Count}" : $"Question {_currentIndex + 1} / {_examQuestions.Count}")</span>
+                <span class="q-topic-pill">@q.Topic</span>
+            </div>
+            <MudProgressLinear Value="@((int)((double)(_currentIndex + 1) / _examQuestions.Count * 100))" Color="Color.Primary" Style="height: 8px;" Class="rounded-pill mb-4" />
+
+            <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit mb-4" Style="line-height: 1.4;">
+                @q.Question.QuestionText
+            </MudText>
+
+            <div class="d-flex flex-column gap-2 mb-4">
+                @for (int i = 0; i < q.Question.Options.Count; i++)
+                {
+                    var opt = q.Question.Options[i];
+                    var isSel = _selectedOption == opt;
+                    <button class="exam-opt-btn @(isSel ? "selected" : "")" @onclick="() => SelectExamOption(opt)">
+                        <span class="opt-letter">@((char)('A' + i))</span>
+                        <span class="text-left flex-grow-1">@opt</span>
+                    </button>
+                }
+            </div>
+
+            <button class="fun-btn fun-btn-primary w-full" disabled="@string.IsNullOrEmpty(_selectedOption)" @onclick="SubmitExamAnswer">
+                @(_currentIndex < _examQuestions.Count - 1
+                    ? (IsTr ? "Sonraki Soru →" : "Next Question →")
+                    : (IsTr ? "Sınavı Bitir & Sonucu Gör 🏁" : "Finish Exam & See Results 🏁"))
+            </button>
+        </div>
+    }
+    else
+    {
+        <!-- Result & Personalized Digital Certificate -->
+        @if (_passed)
+        {
+            <!-- Custom SVG Personalized Captain Certificate -->
+            <div class="certificate-wrapper rounded-2xl overflow-hidden shadow-md mb-4">
+                <svg viewBox="0 0 420 295" width="100%" height="auto" style="display:block;">
+                    <defs>
+                        <linearGradient id="certBg" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#fffbeb" />
+                            <stop offset="50%" stop-color="#ffffff" />
+                            <stop offset="100%" stop-color="#e0f2fe" />
+                        </linearGradient>
+                    </defs>
+                    <rect width="420" height="295" fill="url(#certBg)" />
+                    <rect x="10" y="10" width="400" height="275" rx="14" fill="none" stroke="#0284c7" stroke-width="3" />
+                    <rect x="17" y="17" width="386" height="261" rx="10" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="6 3" />
+
+                    <!-- Top Emblem -->
+                    <text x="210" y="48" text-anchor="middle" font-size="24">⚓</text>
+                    <text x="210" y="70" text-anchor="middle" font-size="11" font-weight="800" fill="#0284c7" letter-spacing="2">FUNSAIL SAILING ACADEMY</text>
+                    <text x="210" y="94" text-anchor="middle" font-size="18" font-weight="900" fill="#0f172a">
+                        @(IsTr ? "KAPTANLIK BAŞARI SERTİFİKASI" : "CAPTAIN'S LICENSE CERTIFICATE")
+                    </text>
+
+                    <!-- Recipient Name -->
+                    <text x="210" y="122" text-anchor="middle" font-size="10.5" fill="#475569">
+                        @(IsTr ? "Bu belge başarıyla sınavı tamamlayan" : "Proudly awarded for seamanship excellence to")
+                    </text>
+                    <text x="210" y="154" text-anchor="middle" font-size="23" font-weight="900" fill="#0369a1">
+                        @CaptainFullName
+                    </text>
+                    <line x1="90" y1="164" x2="330" y2="164" stroke="#f59e0b" stroke-width="2" />
+
+                    <text x="210" y="185" text-anchor="middle" font-size="10.5" font-weight="600" fill="#334155">
+                        @(IsTr ? $"Skor: %{_scorePercent} • Rütbe: {Loc.GetRank(StateStore.Stats.CurrentLevel)}" : $"Score: {_scorePercent}% • Rank: {Loc.GetRank(StateStore.Stats.CurrentLevel)}")
+                    </text>
+                    <text x="210" y="203" text-anchor="middle" font-size="9.5" fill="#64748b">
+                        @(IsTr ? "Tekne Temelleri, Rüzgar, Bağlar, COLREGs & Demirleme" : "Boat Basics, Wind, Knots, COLREGs & Anchoring")
+                    </text>
+
+                    <!-- Bottom Signatures & Gold Seal -->
+                    <text x="82" y="246" text-anchor="middle" font-size="10" font-weight="800" fill="#0f172a">Kaptan Salty 🐦</text>
+                    <line x1="42" y1="252" x2="122" y2="252" stroke="#94a3b8" stroke-width="1" />
+                    <text x="82" y="264" text-anchor="middle" font-size="8.5" fill="#64748b">@(IsTr ? "Baş Eğitmen" : "Chief Instructor")</text>
+
+                    <!-- Gold Seal -->
+                    <circle cx="210" cy="244" r="24" fill="#f59e0b" stroke="#b45309" stroke-width="2" />
+                    <circle cx="210" cy="244" r="19" fill="none" stroke="#fef3c7" stroke-width="1.5" stroke-dasharray="3 2" />
+                    <text x="210" y="249" text-anchor="middle" font-size="16">🏆</text>
+
+                    <text x="338" y="246" text-anchor="middle" font-size="10" font-weight="800" fill="#0f172a">@_certDateText</text>
+                    <line x1="298" y1="252" x2="378" y2="252" stroke="#94a3b8" stroke-width="1" />
+                    <text x="338" y="264" text-anchor="middle" font-size="8.5" fill="#64748b">@(IsTr ? "Tarih" : "Date")</text>
+                </svg>
+            </div>
+        }
+        else
+        {
+            <div class="bg-white rounded-2xl pa-5 border border-light shadow-sm text-center mb-4">
+                <div class="d-flex justify-center mb-3">
+                    <SaltyMascot Mood="thinking" SizePx="90" />
+                </div>
+                <MudText Typo="Typo.h5" Class="fw-bold text-navy font-outfit">
+                    @(IsTr ? $"Skorun: %{_scorePercent} ({_correctCount}/{_examQuestions.Count})" : $"Score: {_scorePercent}% ({_correctCount}/{_examQuestions.Count})")
+                </MudText>
+                <MudText Typo="Typo.body2" Class="text-secondary mt-1">
+                    @(IsTr ? "Sertifika için en az %80 (12/15) gerekiyor! Aşağıdaki yanlışlarına göz at ve tekrar dene — çok yaklaştın!" : "You need 80% (12/15) to pass! Review your missed answers below and try again—you're close!")
+                </MudText>
+            </div>
+        }
+
+        <!-- Missed Questions Review List -->
+        @if (_missedItems.Count > 0)
+        {
+            <div class="bg-white rounded-2xl pa-4 border border-light shadow-sm mb-4">
+                <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy font-outfit mb-3">
+                    🔎 @(IsTr ? $"Gözden Geçirilecek Sorular ({_missedItems.Count})" : $"Review Missed Questions ({_missedItems.Count})")
+                </MudText>
+                <div class="d-flex flex-column gap-3">
+                    @foreach (var m in _missedItems)
+                    {
+                        <div class="missed-card pa-3 rounded-xl">
+                            <div class="fw-bold text-navy" style="font-size: 0.86rem;">@m.Question.QuestionText</div>
+                            <div style="font-size: 0.78rem; color: #be123c;" class="mt-1">❌ @(IsTr ? "Senin cevabın:" : "Your answer:") @m.UserAnswer</div>
+                            <div style="font-size: 0.78rem; color: #047857; font-weight: 700;">✅ @(IsTr ? "Doğru cevap:" : "Correct:") @m.Question.CorrectOption</div>
+                            <div style="font-size: 0.76rem; color: #475569;" class="mt-1">🐦 @m.Question.ExplanationAnalogy</div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        <div class="d-flex gap-3">
+            <button class="fun-btn fun-btn-primary flex-grow-1" @onclick="StartExam">
+                🔄 @(IsTr ? "Yeni Sınav Çöz" : "Retake Exam")
+            </button>
+            <button class="fun-btn fun-btn-light flex-grow-1" @onclick="GoBack">
+                @(IsTr ? "Oyunlara Dön" : "Back to Games")
+            </button>
+        </div>
+    }
+</div>
+
+<style>
+    .exam-page-container {
+        max-width: 440px;
+        margin: 0 auto;
+        font-family: 'Outfit', sans-serif;
+    }
+    .back-pill-btn {
+        border: 2px solid #e2e8f0;
+        background: #ffffff;
+        color: #334155;
+        font-weight: 700;
+        font-size: 0.8rem;
+        padding: 6px 14px;
+        border-radius: 99px;
+        cursor: pointer;
+    }
+    .timer-pill, .best-exam-pill {
+        background: #fef3c7;
+        color: #92400e;
+        font-weight: 800;
+        font-size: 0.8rem;
+        padding: 5px 12px;
+        border-radius: 99px;
+    }
+    .exam-hero-card {
+        background: linear-gradient(135deg, #0f172a 0%, #0369a1 60%, #0ea5e9 100%);
+    }
+    .exam-badge-pill {
+        display: inline-block;
+        background: #f59e0b;
+        color: #0f172a;
+        font-size: 0.7rem;
+        font-weight: 900;
+        padding: 3px 10px;
+        border-radius: 99px;
+        letter-spacing: 0.08em;
+    }
+    .exam-rule-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: #334155;
+        padding: 7px 0;
+        border-bottom: 1px solid #f1f5f9;
+    }
+    .exam-rule-row:last-child { border-bottom: none; }
+    .q-counter {
+        font-size: 0.8rem;
+        font-weight: 800;
+        color: #0369a1;
+    }
+    .q-topic-pill {
+        background: #e0f2fe;
+        color: #0284c7;
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 2px 9px;
+        border-radius: 99px;
+    }
+    .exam-opt-btn {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        padding: 12px 14px;
+        border: 2px solid #e2e8f0;
+        border-radius: 14px;
+        background: #ffffff;
+        color: #0f172a;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .exam-opt-btn.selected {
+        border-color: #0ea5e9;
+        background: #e0f2fe;
+    }
+    .opt-letter {
+        width: 26px;
+        height: 26px;
+        border-radius: 8px;
+        background: #f1f5f9;
+        color: #475569;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .exam-opt-btn.selected .opt-letter {
+        background: #0ea5e9;
+        color: #ffffff;
+    }
+    .certificate-wrapper {
+        border: 3px solid #f59e0b;
+    }
+    .missed-card {
+        background: #fff1f2;
+        border: 1.5px solid #fecdd3;
+    }
+    .w-full { width: 100%; }
+</style>
+
+@code {
+    private enum ExamPhase { Intro, InProgress, Result }
+
+    private record ExamEntry(string Topic, LessonQuestion Question);
+    private record MissedEntry(LessonQuestion Question, string UserAnswer);
+
+    private ExamPhase _phase = ExamPhase.Intro;
+    private List<ExamEntry> _examQuestions = new();
+    private List<MissedEntry> _missedItems = new();
+    private int _currentIndex = 0;
+    private int _correctCount = 0;
+    private int _scorePercent = 0;
+    private bool _passed = false;
+    private string _selectedOption = "";
+    private int _elapsedSeconds = 0;
+    private string _certDateText = DateTime.Today.ToString("dd.MM.yyyy");
+    private System.Timers.Timer? _timer;
+
+    private bool IsTr => Loc.CurrentLanguage == "tr";
+    private string CaptainFullName => $"{StateStore.Stats.FirstName} {StateStore.Stats.LastName}".Trim();
+
+    protected override void OnInitialized()
+    {
+        Loc.OnChange += StateHasChanged;
+    }
+
+    private async Task StartExam()
+    {
+        await SoundFx.PlaySplashAsync();
+        var lessons = Loc.GetLessons();
+        var pool = new List<ExamEntry>();
+        foreach (var l in lessons)
+        {
+            foreach (var q in l.Questions)
+            {
+                pool.Add(new ExamEntry(l.Title, q));
+            }
+        }
+
+        var rng = new Random();
+        _examQuestions = pool.OrderBy(_ => rng.Next()).Take(15).ToList();
+        _missedItems.Clear();
+        _currentIndex = 0;
+        _correctCount = 0;
+        _selectedOption = "";
+        _elapsedSeconds = 0;
+        _phase = ExamPhase.InProgress;
+
+        StartTimer();
+    }
+
+    private void StartTimer()
+    {
+        _timer?.Stop();
+        _timer?.Dispose();
+        _timer = new System.Timers.Timer(1000);
+        _timer.Elapsed += (_, _) =>
+        {
+            _elapsedSeconds++;
+            InvokeAsync(StateHasChanged);
+        };
+        _timer.Start();
+    }
+
+    private async Task SelectExamOption(string opt)
+    {
+        await SoundFx.PlayClickAsync();
+        _selectedOption = opt;
+    }
+
+    private async Task SubmitExamAnswer()
+    {
+        var current = _examQuestions[_currentIndex];
+        if (_selectedOption == current.Question.CorrectOption)
+        {
+            _correctCount++;
+        }
+        else
+        {
+            _missedItems.Add(new MissedEntry(current.Question, _selectedOption));
+        }
+
+        _selectedOption = "";
+        _currentIndex++;
+
+        if (_currentIndex >= _examQuestions.Count)
+        {
+            _timer?.Stop();
+            _scorePercent = (int)Math.Round((double)_correctCount / Math.Max(1, _examQuestions.Count) * 100);
+            _passed = _scorePercent >= 80;
+            _certDateText = DateTime.Today.ToString("dd.MM.yyyy");
+            _phase = ExamPhase.Result;
+
+            StateStore.RecordCaptainExamResult(_scorePercent, _passed);
+
+            if (_passed)
+            {
+                await SoundFx.PlayVictoryAsync();
+                Snackbar.Add(IsTr ? "🎉 Tebrikler Kaptan! Sertifikan açıldı! (+100 XP)" : "🎉 Congrats Captain! Certificate unlocked! (+100 XP)", Severity.Success);
+            }
+            else
+            {
+                await SoundFx.PlayWrongAsync();
+            }
+        }
+        else
+        {
+            await SoundFx.PlayClickAsync();
+        }
+    }
+
+    private async Task ViewSavedCertificate()
+    {
+        await SoundFx.PlayClickAsync();
+        _passed = true;
+        _scorePercent = Math.Max(80, StateStore.CaptainExamBestScore);
+        _certDateText = (StateStore.CaptainExamPassedDate ?? DateTime.Today).ToString("dd.MM.yyyy");
+        _missedItems.Clear();
+        _phase = ExamPhase.Result;
+    }
+
+    private string FormatTime(int sec) => $"{sec / 60:00}:{sec % 60:00}";
+
+    private void GoBack()
+    {
+        _timer?.Stop();
+        Navigation.NavigateTo("/games");
+    }
+
+    public void Dispose()
+    {
+        _timer?.Stop();
+        _timer?.Dispose();
+        Loc.OnChange -= StateHasChanged;
+    }
+}

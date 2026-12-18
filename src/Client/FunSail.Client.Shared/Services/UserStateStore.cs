@@ -43,6 +43,9 @@ namespace FunSail.Client.Shared.Services
         public bool SoundEnabled { get; private set; } = true;
         public string PreferredLanguage { get; private set; } = "tr";
         public DateTime? DailyChallengeCompletedDate { get; private set; }
+        public bool CaptainExamPassed { get; private set; } = false;
+        public int CaptainExamBestScore { get; private set; } = 0;
+        public DateTime? CaptainExamPassedDate { get; private set; }
 
         public bool DailyChallengeCompleted =>
             DailyChallengeCompletedDate.HasValue && DailyChallengeCompletedDate.Value.Date == DateTime.Today;
@@ -381,6 +384,29 @@ namespace FunSail.Client.Shared.Services
             NotifyStateChanged();
         }
 
+        public void RecordCaptainExamResult(int scorePercent, bool passed)
+        {
+            if (scorePercent > CaptainExamBestScore)
+            {
+                CaptainExamBestScore = scorePercent;
+            }
+            if (passed)
+            {
+                bool firstTime = !CaptainExamPassed;
+                CaptainExamPassed = true;
+                if (!CaptainExamPassedDate.HasValue)
+                    CaptainExamPassedDate = DateTime.Today;
+                AddXp(firstTime ? 100 : 35);
+            }
+            else
+            {
+                AddXp(15);
+            }
+            RecordDailyActivity();
+            SaveState();
+            NotifyStateChanged();
+        }
+
         public void ResetAllProgress()
         {
             var lang = PreferredLanguage;
@@ -396,6 +422,9 @@ namespace FunSail.Client.Shared.Services
             StreakFreezes = 0;
             SaltyChatCount = 0;
             DailyChallengeCompletedDate = null;
+            CaptainExamPassed = false;
+            CaptainExamBestScore = 0;
+            CaptainExamPassedDate = null;
             PreferredLanguage = lang;
             SoundEnabled = sound;
 
@@ -444,7 +473,10 @@ namespace FunSail.Client.Shared.Services
                     SaltyChatCount = SaltyChatCount,
                     SoundEnabled = SoundEnabled,
                     PreferredLanguage = PreferredLanguage,
-                    DailyChallengeCompletedDate = DailyChallengeCompletedDate
+                    DailyChallengeCompletedDate = DailyChallengeCompletedDate,
+                    CaptainExamPassed = CaptainExamPassed,
+                    CaptainExamBestScore = CaptainExamBestScore,
+                    CaptainExamPassedDate = CaptainExamPassedDate
                 };
                 var json = JsonSerializer.Serialize(snapshot);
                 _storage.SetString(StorageKey, json);
@@ -478,6 +510,9 @@ namespace FunSail.Client.Shared.Services
                 SoundEnabled = snapshot.SoundEnabled;
                 PreferredLanguage = snapshot.PreferredLanguage == "en" ? "en" : "tr";
                 DailyChallengeCompletedDate = snapshot.DailyChallengeCompletedDate;
+                CaptainExamPassed = snapshot.CaptainExamPassed;
+                CaptainExamBestScore = snapshot.CaptainExamBestScore;
+                CaptainExamPassedDate = snapshot.CaptainExamPassedDate;
             }
             catch
             {
@@ -501,6 +536,9 @@ namespace FunSail.Client.Shared.Services
             public bool SoundEnabled { get; set; } = true;
             public string PreferredLanguage { get; set; } = "tr";
             public DateTime? DailyChallengeCompletedDate { get; set; }
+            public bool CaptainExamPassed { get; set; }
+            public int CaptainExamBestScore { get; set; }
+            public DateTime? CaptainExamPassedDate { get; set; }
         }
     }
 }
