@@ -24,6 +24,18 @@ namespace FunSail.Client.Shared.Services
         public string AccentColor { get; set; } = "#0ea5e9";
     }
 
+    public class SaltyCostumeInfo
+    {
+        public string Id { get; set; } = "classic";
+        public string NameTr { get; set; } = "";
+        public string NameEn { get; set; } = "";
+        public string DescTr { get; set; } = "";
+        public string DescEn { get; set; } = "";
+        public string Emoji { get; set; } = "⚓";
+        public int Cost { get; set; }
+        public string AccentBg { get; set; } = "#e0f2fe";
+    }
+
     public class VoyageLogEntry
     {
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -66,12 +78,14 @@ namespace FunSail.Client.Shared.Services
         public HashSet<int> CompletedLessons { get; private set; } = new();
         public HashSet<int> CompletedSimulators { get; private set; } = new();
         public HashSet<string> UnlockedSkins { get; private set; } = new() { "classic" };
+        public HashSet<string> UnlockedCostumes { get; private set; } = new() { "classic" };
         public HashSet<string> CheckedGalleyItems { get; private set; } = new();
         public Dictionary<string, int> MiniGameHighScores { get; private set; } = new();
         public HashSet<string> CompletedEmergencyDrills { get; private set; } = new();
         public List<VoyageLogEntry> LogbookEntries { get; private set; } = new();
 
         public string EquippedBoatSkin { get; private set; } = "classic";
+        public string EquippedSaltyCostume { get; private set; } = "classic";
         public int StreakFreezes { get; private set; } = 0;
         public int SaltyChatCount { get; private set; } = 0;
         public bool SoundEnabled { get; private set; } = true;
@@ -162,6 +176,54 @@ namespace FunSail.Client.Shared.Services
                 DeckColor = "#fef3c7",
                 SailColor = "#ffffff",
                 AccentColor = "#eab308"
+            }
+        };
+
+        public static IReadOnlyList<SaltyCostumeInfo> AvailableCostumes { get; } = new List<SaltyCostumeInfo>
+        {
+            new()
+            {
+                Id = "classic",
+                NameTr = "Klasik Kaptan Salty",
+                NameEn = "Classic Captain Salty",
+                DescTr = "Beyaz kaptan şapkası ve kırmızı denizci fuları.",
+                DescEn = "Crisp white captain's cap and classic red neckerchief.",
+                Emoji = "⚓",
+                Cost = 0,
+                AccentBg = "#e0f2fe"
+            },
+            new()
+            {
+                Id = "pirate",
+                NameTr = "Korsan Salty",
+                NameEn = "Pirate Salty",
+                DescTr = "Siyah üç köşe korsan şapkası ve göz bandı!",
+                DescEn = "Black tricorn pirate hat and gold-rimmed eye patch!",
+                Emoji = "🏴‍☠️",
+                Cost = 100,
+                AccentBg = "#ffe4e6"
+            },
+            new()
+            {
+                Id = "storm",
+                NameTr = "Fırtına Yağmurluğu",
+                NameEn = "Storm Rain Slicker",
+                DescTr = "Sarı denizci yağmurluğu ve fırtına şapkası!",
+                DescEn = "Bright yellow foul-weather slicker and sou'wester hat!",
+                Emoji = "⛈️",
+                Cost = 180,
+                AccentBg = "#fef9c3"
+            },
+            new()
+            {
+                Id = "admiral",
+                NameTr = "Altın Amiral Salty",
+                NameEn = "Golden Admiral Salty",
+                DescTr = "Altın yıldızlı amiral şapkası ve apoletli ceket!",
+                DescEn = "Navy & gold braided admiral cap with golden epaulettes!",
+                Emoji = "👑",
+                Cost = 350,
+                AccentBg = "#fef3c7"
             }
         };
 
@@ -540,6 +602,33 @@ namespace FunSail.Client.Shared.Services
             return true;
         }
 
+        public bool PurchaseOrEquipCostume(string costumeId)
+        {
+            SaltyCostumeInfo? target = null;
+            foreach (var c in AvailableCostumes)
+            {
+                if (c.Id == costumeId) { target = c; break; }
+            }
+            if (target == null) return false;
+
+            if (UnlockedCostumes.Contains(costumeId))
+            {
+                EquippedSaltyCostume = costumeId;
+                SaveState();
+                NotifyStateChanged();
+                return true;
+            }
+
+            if (Stats.TotalXp < target.Cost) return false;
+
+            SpendKnots(target.Cost);
+            UnlockedCostumes.Add(costumeId);
+            EquippedSaltyCostume = costumeId;
+            SaveState();
+            NotifyStateChanged();
+            return true;
+        }
+
         private void SpendKnots(int cost)
         {
             Stats.TotalXp = Math.Max(0, Stats.TotalXp - cost);
@@ -707,11 +796,13 @@ namespace FunSail.Client.Shared.Services
             CompletedLessons = new();
             CompletedSimulators = new();
             UnlockedSkins = new() { "classic" };
+            UnlockedCostumes = new() { "classic" };
             CheckedGalleyItems = new();
             MiniGameHighScores = new();
             CompletedEmergencyDrills = new();
             LogbookEntries = new();
             EquippedBoatSkin = "classic";
+            EquippedSaltyCostume = "classic";
             StreakFreezes = 0;
             SaltyChatCount = 0;
             DailyChallengeCompletedDate = null;
@@ -762,11 +853,13 @@ namespace FunSail.Client.Shared.Services
             CompletedLessons = new List<int>(CompletedLessons),
             CompletedSimulators = new List<int>(CompletedSimulators),
             UnlockedSkins = new List<string>(UnlockedSkins),
+            UnlockedCostumes = new List<string>(UnlockedCostumes),
             CheckedGalleyItems = new List<string>(CheckedGalleyItems),
             MiniGameHighScores = new Dictionary<string, int>(MiniGameHighScores),
             CompletedEmergencyDrills = new List<string>(CompletedEmergencyDrills),
             LogbookEntries = new List<VoyageLogEntry>(LogbookEntries),
             EquippedBoatSkin = EquippedBoatSkin,
+            EquippedSaltyCostume = EquippedSaltyCostume,
             StreakFreezes = StreakFreezes,
             SaltyChatCount = SaltyChatCount,
             SoundEnabled = SoundEnabled,
@@ -793,11 +886,14 @@ namespace FunSail.Client.Shared.Services
             CompletedSimulators = new HashSet<int>(snapshot.CompletedSimulators ?? new List<int>());
             UnlockedSkins = new HashSet<string>(snapshot.UnlockedSkins ?? new List<string> { "classic" });
             UnlockedSkins.Add("classic");
+            UnlockedCostumes = new HashSet<string>(snapshot.UnlockedCostumes ?? new List<string> { "classic" });
+            UnlockedCostumes.Add("classic");
             CheckedGalleyItems = new HashSet<string>(snapshot.CheckedGalleyItems ?? new List<string>());
             MiniGameHighScores = snapshot.MiniGameHighScores ?? new Dictionary<string, int>();
             CompletedEmergencyDrills = new HashSet<string>(snapshot.CompletedEmergencyDrills ?? new List<string>());
             LogbookEntries = snapshot.LogbookEntries ?? new List<VoyageLogEntry>();
             EquippedBoatSkin = string.IsNullOrWhiteSpace(snapshot.EquippedBoatSkin) ? "classic" : snapshot.EquippedBoatSkin;
+            EquippedSaltyCostume = string.IsNullOrWhiteSpace(snapshot.EquippedSaltyCostume) ? "classic" : snapshot.EquippedSaltyCostume;
             StreakFreezes = snapshot.StreakFreezes;
             SaltyChatCount = snapshot.SaltyChatCount;
             SoundEnabled = snapshot.SoundEnabled;
@@ -946,11 +1042,13 @@ namespace FunSail.Client.Shared.Services
             public List<int>? CompletedLessons { get; set; }
             public List<int>? CompletedSimulators { get; set; }
             public List<string>? UnlockedSkins { get; set; }
+            public List<string>? UnlockedCostumes { get; set; }
             public List<string>? CheckedGalleyItems { get; set; }
             public Dictionary<string, int>? MiniGameHighScores { get; set; }
             public List<string>? CompletedEmergencyDrills { get; set; }
             public List<VoyageLogEntry>? LogbookEntries { get; set; }
             public string EquippedBoatSkin { get; set; } = "classic";
+            public string EquippedSaltyCostume { get; set; } = "classic";
             public int StreakFreezes { get; set; }
             public int SaltyChatCount { get; set; }
             public bool SoundEnabled { get; set; } = true;

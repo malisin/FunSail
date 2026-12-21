@@ -133,7 +133,49 @@
         </div>
     </div>
 
-    <!-- Achievements & Badges List (10 Flip Cards) -->
+    <!-- Salty Mascot Costumes Wardrobe -->
+    <div class="shop-section bg-white border border-light rounded-2xl pa-4 shadow-sm mb-5">
+        <div class="d-flex justify-space-between align-center mb-3">
+            <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">
+                🎭 @(IsTr ? "Martı Salty Gardırobu" : "Salty's Costume Wardrobe")
+            </MudText>
+            <span class="knots-balance-pill">⭐ @StateStore.Stats.TotalXp XP</span>
+        </div>
+
+        <div class="d-flex flex-column gap-3">
+            @foreach (var costume in UserStateStore.AvailableCostumes)
+            {
+                var isOwned = StateStore.UnlockedCostumes.Contains(costume.Id);
+                var isEquipped = StateStore.EquippedSaltyCostume == costume.Id;
+                var cName = IsTr ? costume.NameTr : costume.NameEn;
+                var cDesc = IsTr ? costume.DescTr : costume.DescEn;
+
+                <div class="shop-item @(isEquipped ? "equipped-item" : "")">
+                    <div class="d-flex align-center justify-center flex-shrink-0" style="width: 48px; height: 48px;">
+                        <SaltyMascot Mood="happy" SizePx="46" CostumeOverride="@costume.Id" />
+                    </div>
+                    <div class="flex-grow-1 mx-3">
+                        <MudText Typo="Typo.body2" Class="fw-bold text-navy">@cName</MudText>
+                        <MudText Typo="Typo.caption" Class="text-secondary">@cDesc</MudText>
+                    </div>
+                    @if (isEquipped)
+                    {
+                        <span class="shop-action-btn equipped">@Loc["profile_equipped"]</span>
+                    }
+                    else if (isOwned)
+                    {
+                        <button class="shop-action-btn equip" @onclick="() => HandleCostumeAction(costume)">@Loc["profile_equip"]</button>
+                    }
+                    else
+                    {
+                        <button class="shop-action-btn buy" @onclick="() => HandleCostumeAction(costume)">@costume.Cost XP</button>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Achievements & Badges List (13 Flip Cards) -->
     <div class="achievements-section bg-white border border-light rounded-2xl pa-4 shadow-sm mb-5">
         <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit mb-3">@Loc["profile_badges_title"]</MudText>
         <div class="badges-layout">
@@ -752,6 +794,26 @@
             var msg = wasOwned
                 ? Loc.Get("profile_skin_equipped", name)
                 : Loc.Get("profile_purchase_success", name);
+            Snackbar.Add(msg, Severity.Success);
+        }
+        else
+        {
+            await SoundFx.PlayWrongAsync();
+            Snackbar.Add(Loc["profile_purchase_insufficient"], Severity.Error);
+        }
+    }
+
+    private async Task HandleCostumeAction(SaltyCostumeInfo costume)
+    {
+        var name = IsTr ? costume.NameTr : costume.NameEn;
+        bool wasOwned = StateStore.UnlockedCostumes.Contains(costume.Id);
+
+        if (StateStore.PurchaseOrEquipCostume(costume.Id))
+        {
+            await SoundFx.PlayCorrectAsync();
+            var msg = wasOwned
+                ? (IsTr ? $"Salty şimdi '{name}' giyiyor! 🐦" : $"Salty is now wearing '{name}'! 🐦")
+                : (IsTr ? $"'{name}' kostümü açıldı ve giyildi! 🎉" : $"Unlocked & equipped '{name}'! 🎉");
             Snackbar.Add(msg, Severity.Success);
         }
         else

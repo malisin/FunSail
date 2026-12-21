@@ -172,22 +172,22 @@
                 </div>
             </div>
 
-            <!-- Game 3: Knot Studio -->
-            <div class="game-launcher-card card-amber pa-4 rounded-2xl shadow-sm" @onclick="StartKnotStudio">
+            <!-- Game 3: Animated Knot Studio -->
+            <div class="game-launcher-card card-amber pa-4 rounded-2xl shadow-sm" @onclick='() => Navigation.NavigateTo("/knots")'>
                 <div class="d-flex align-center gap-3">
                     <div class="game-icon-box bg-amber">🪢</div>
                     <div class="flex-grow-1">
                         <div class="d-flex align-center justify-space-between">
                             <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">
-                                @(IsTr ? "Düğüm Atölyesi & Testi" : "Knot Studio & Challenge")
+                                @(IsTr ? "Animasyonlu Düğüm Atölyesi" : "Animated Knot Studio")
                             </MudText>
                             <span class="best-score-chip">🏆 @Loc.Get("games_best_score", StateStore.GetMiniGameHighScore("knots"))</span>
                         </div>
                         <MudText Typo="Typo.caption" Class="text-secondary d-block mt-1">
-                            @(IsTr ? "Sekizli, Camadan, İzbarço, Kazık ve Koçboynuzu bağlarını adım adım öğren ve test et!" : "Master Figure-8, Reef, Bowline, Clove & Cleat Hitch step-by-step!")
+                            @(IsTr ? "Sekizli, İzbarço, Kazık, Camadan ve Koçboynuzu bağlarını adım adım animasyonla öğren & test et!" : "Watch Figure-8, Bowline, Clove, Reef & Cleat Hitch tie step-by-step & quiz!")
                         </MudText>
                         <div class="d-flex align-center justify-space-between mt-3">
-                            <span class="xp-tag">+25 XP</span>
+                            <span class="xp-tag">+30 XP</span>
                             <span class="play-cta-pill amber">@Loc["games_play_btn"]</span>
                         </div>
                     </div>

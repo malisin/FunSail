@@ -1,0 +1,593 @@
+@page "/knots"
+@layout MainLayout
+@implements IDisposable
+@inject UserStateStore StateStore
+@inject SoundFxService SoundFx
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<ConfettiBurst Active="@_showConfetti" />
+
+<div class="knots-page-container px-4 py-4 pb-20">
+    <!-- Top Header -->
+    <div class="d-flex align-center justify-space-between mb-3">
+        <button class="back-pill-btn" @onclick="GoBack">← @(IsTr ? "Oyunlara Dön" : "Back to Games")</button>
+        <span class="knot-best-chip">🏆 @Loc.Get("games_best_score", StateStore.GetMiniGameHighScore("knots"))</span>
+    </div>
+
+    <!-- Hero Banner -->
+    <div class="knots-hero rounded-2xl pa-4 text-white mb-4 shadow-sm">
+        <div class="d-flex align-center gap-3">
+            <SaltyMascot Mood="happy" SizePx="66" />
+            <div>
+                <MudText Typo="Typo.h6" Class="fw-bold font-outfit">
+                    🪢 @(IsTr ? "Animasyonlu Düğüm Atölyesi" : "Animated Knot Studio")
+                </MudText>
+                <MudText Typo="Typo.caption" Style="opacity: 0.92;">
+                    @(IsTr ? "5 altın denizci bağını adım adım animasyonla öğren, sonra kendini test et!" : "Watch 5 essential nautical knots tie step-by-step, then test your instinct!")
+                </MudText>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mode Switch: Step-by-Step Studio vs Quick Quiz -->
+    <div class="mode-toggle mb-4">
+        <button class="m-btn @(!_quizMode ? "active" : "")" @onclick="() => SwitchMode(false)">
+            🎬 @(IsTr ? "Adım Adım Öğren" : "Step-by-Step")
+        </button>
+        <button class="m-btn @(_quizMode ? "active" : "")" @onclick="() => SwitchMode(true)">
+            🎯 @(IsTr ? "Düğüm Sınavı (+30 XP)" : "Knot Quiz (+30 XP)")
+        </button>
+    </div>
+
+    @if (!_quizMode)
+    {
+        <!-- 5 Knot Selector Pills -->
+        <div class="knot-pills mb-3">
+            @for (int i = 0; i < _knots.Count; i++)
+            {
+                var idx = i;
+                var k = _knots[idx];
+                <button class="knot-pill @(_selectedKnotIdx == idx ? "active" : "")" @onclick="() => SelectKnot(idx)">
+                    @k.Emoji @(IsTr ? k.ShortTr : k.ShortEn)
+                </button>
+            }
+        </div>
+
+        var knot = _knots[_selectedKnotIdx];
+        var curStep = knot.Steps[_stepIdx];
+
+        <!-- Main Animated SVG Stage Card -->
+        <div class="knot-stage-card bg-white rounded-2xl pa-4 shadow-md mb-4">
+            <div class="d-flex justify-space-between align-center mb-2">
+                <div>
+                    <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">@(IsTr ? knot.NameTr : knot.NameEn)</MudText>
+                    <MudText Typo="Typo.caption" Class="text-secondary">@(IsTr ? knot.UseTr : knot.UseEn)</MudText>
+                </div>
+                <span class="step-pill">@(_stepIdx + 1) / @knot.Steps.Count</span>
+            </div>
+
+            <!-- Animated Rope SVG Canvas -->
+            <div class="rope-svg-box rounded-xl mb-3 overflow-hidden" @key="@($"{knot.Id}_{_stepIdx}")">
+                <svg viewBox="0 0 360 200" width="100%" height="200" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="deckBg" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#f0f9ff" />
+                            <stop offset="100%" stop-color="#e0f2fe" />
+                        </linearGradient>
+                    </defs>
+                    <rect width="360" height="200" fill="url(#deckBg)" />
+                    <!-- Subtle deck plank lines -->
+                    <line x1="0" y1="50" x2="360" y2="50" stroke="#bae6fd" stroke-width="1" />
+                    <line x1="0" y1="100" x2="360" y2="100" stroke="#bae6fd" stroke-width="1" />
+                    <line x1="0" y1="150" x2="360" y2="150" stroke="#bae6fd" stroke-width="1" />
+
+                    <!-- Optional Post / Cleat Anchor Object -->
+                    @if (knot.Id == "clove")
+                    {
+                        <g>
+                            <rect x="155" y="18" width="50" height="164" rx="14" fill="#92400e" stroke="#451a03" stroke-width="3" />
+                            <line x1="168" y1="24" x2="168" y2="176" stroke="#b45309" stroke-width="3" opacity="0.6" />
+                        </g>
+                    }
+                    else if (knot.Id == "cleat")
+                    {
+                        <g>
+                            <!-- Classic Horn Cleat -->
+                            <rect x="132" y="92" width="96" height="18" rx="6" fill="#475569" stroke="#0f172a" stroke-width="2.5" />
+                            <path d="M 88,88 Q 110,74 142,84 L 218,84 Q 250,74 272,88 Q 258,100 226,96 L 134,96 Q 102,100 88,88 Z" fill="#94a3b8" stroke="#0f172a" stroke-width="2.5" />
+                            <circle cx="155" cy="96" r="3" fill="#0f172a" />
+                            <circle cx="205" cy="96" r="3" fill="#0f172a" />
+                        </g>
+                    }
+
+                    <!-- Standing Part (Base Rope — Navy) -->
+                    <path d="@curStep.BasePath" fill="none" stroke="#0f172a" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" opacity="0.16" transform="translate(0, 3)" />
+                    <path d="@curStep.BasePath" fill="none" stroke="#0369a1" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="@curStep.BasePath" fill="none" stroke="#7dd3fc" stroke-width="2.5" stroke-dasharray="6 8" stroke-linecap="round" />
+
+                    <!-- Working End (Animated Active Rope — Vibrant Amber/Coral!) -->
+                    @if (!string.IsNullOrEmpty(curStep.ActivePath))
+                    {
+                        <g>
+                            <path d="@curStep.ActivePath" fill="none" stroke="#0f172a" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" opacity="0.16" transform="translate(0, 3)" />
+                            <path d="@curStep.ActivePath" fill="none" stroke="#f59e0b" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" class="rope-draw-anim" />
+                            <path d="@curStep.ActivePath" fill="none" stroke="#fef08a" stroke-width="2.5" stroke-dasharray="6 8" stroke-linecap="round" class="rope-draw-anim" />
+                            <!-- Moving Tip Highlight -->
+                            <circle cx="@curStep.TipX" cy="@curStep.TipY" r="7" fill="#ef4444" stroke="#ffffff" stroke-width="2.5" class="tip-pulse" />
+                        </g>
+                    }
+
+                    <!-- Step Label Overlay -->
+                    <rect x="10" y="10" width="96" height="22" rx="8" fill="rgba(15,23,42,0.78)" />
+                    <text x="58" y="25" text-anchor="middle" fill="#fde047" font-size="11" font-weight="800">
+                        @(IsTr ? $"ADIM {_stepIdx + 1}" : $"STEP {_stepIdx + 1}")
+                    </text>
+                </svg>
+            </div>
+
+            <!-- Step Explanation -->
+            <div class="step-explain-box pa-3 rounded-xl mb-3">
+                <div class="fw-bold text-navy mb-1" style="font-size: 0.9rem;">@(IsTr ? curStep.TitleTr : curStep.TitleEn)</div>
+                <div class="text-secondary" style="font-size: 0.8rem; line-height: 1.48;">@(IsTr ? curStep.DescTr : curStep.DescEn)</div>
+            </div>
+
+            <!-- Step Dots -->
+            <div class="d-flex justify-center gap-2 mb-3">
+                @for (int s = 0; s < knot.Steps.Count; s++)
+                {
+                    var sIdx = s;
+                    <span class="s-dot @(sIdx == _stepIdx ? "active" : (sIdx < _stepIdx ? "done" : ""))" @onclick="() => JumpStep(sIdx)"></span>
+                }
+            </div>
+
+            <!-- Playback Controls -->
+            <div class="d-flex gap-2">
+                <button class="fun-btn fun-btn-light" style="padding: 10px 14px;" disabled="@(_stepIdx == 0)" @onclick="PrevStep">◀</button>
+                <button class="fun-btn @(_autoPlaying ? "fun-btn-warning" : "fun-btn-primary") flex-grow-1" style="padding: 10px;" @onclick="ToggleAutoPlay">
+                    @(_autoPlaying ? (IsTr ? "⏸ Duraklat" : "⏸ Pause") : (IsTr ? "▶ Animasyonu Oynat" : "▶ Play Animation"))
+                </button>
+                <button class="fun-btn fun-btn-light" style="padding: 10px 14px;" @onclick="NextStep">▶</button>
+            </div>
+
+            <!-- Memory Trick Footer -->
+            <div class="memory-trick-box pa-3 rounded-xl mt-3">
+                <b>💡 @(IsTr ? "Unutulmaz İpucu:" : "Memory Trick:")</b> @(IsTr ? knot.TrickTr : knot.TrickEn)
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- Built-in Knot Scenario Quiz -->
+        @if (_quizFinished)
+        {
+            <div class="bg-white rounded-2xl pa-6 text-center border border-light shadow-md">
+                <div class="d-flex justify-center mb-3">
+                    <SaltyMascot Mood="excited" SizePx="92" />
+                </div>
+                <MudText Typo="Typo.h5" Class="fw-bold text-navy font-outfit">
+                    @(IsTr ? $"Düğüm Ustası! {_quizScore}/5 Doğru!" : $"Knot Master! {_quizScore}/5 Correct!")
+                </MudText>
+                <MudText Typo="Typo.body2" Class="text-secondary mt-1 mb-4">
+                    @(IsTr ? "Tebrikler Kaptan, +30 Düğüm XP kazandın!" : "Awesome Captain, you earned +30 Knots XP!")
+                </MudText>
+                <button class="fun-btn fun-btn-primary w-full mb-2" @onclick="ResetQuiz">🔄 @(IsTr ? "Tekrar Çöz" : "Play Again")</button>
+                <button class="fun-btn fun-btn-light w-full" @onclick="() => SwitchMode(false)">🎬 @(IsTr ? "Animasyonlara Dön" : "Back to Studio")</button>
+            </div>
+        }
+        else
+        {
+            var q = _quizQuestions[_quizIndex];
+            <div class="bg-white rounded-2xl pa-4 border border-light shadow-md">
+                <div class="d-flex justify-space-between align-center mb-3">
+                    <span class="step-pill">@(_quizIndex + 1) / @_quizQuestions.Count</span>
+                    <span class="knot-best-chip">⭐ @_quizScore</span>
+                </div>
+                <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit mb-3">
+                    @(IsTr ? q.PromptTr : q.PromptEn)
+                </MudText>
+                <div class="d-flex flex-column gap-2">
+                    @foreach (var k in _knots)
+                    {
+                        var isPicked = _quizPickedId == k.Id;
+                        var isRight = k.Id == q.AnswerId;
+                        var css = _quizPickedId != null ? (isRight ? "correct" : (isPicked ? "wrong" : "")) : "";
+                        <button class="quiz-knot-btn @css" disabled="@(_quizPickedId != null)" @onclick="() => AnswerQuiz(k.Id)">
+                            <span>@k.Emoji</span>
+                            <span class="fw-bold">@(IsTr ? k.NameTr : k.NameEn)</span>
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+    }
+</div>
+
+<style>
+    .knots-page-container {
+        max-width: 440px;
+        margin: 0 auto;
+        font-family: 'Outfit', sans-serif;
+    }
+    .back-pill-btn {
+        border: 1.5px solid #cbd5e1;
+        background: #ffffff;
+        color: #0f172a;
+        font-family: 'Outfit', sans-serif;
+        font-weight: 800;
+        font-size: 0.8rem;
+        padding: 6px 14px;
+        border-radius: 99px;
+        cursor: pointer;
+    }
+    .knot-best-chip {
+        background: #fef3c7;
+        color: #92400e;
+        font-weight: 800;
+        font-size: 0.76rem;
+        padding: 4px 11px;
+        border-radius: 99px;
+    }
+    .knots-hero {
+        background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+    }
+    .mode-toggle {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        background: #f1f5f9;
+        padding: 4px;
+        border-radius: 14px;
+    }
+    .m-btn {
+        border: none;
+        background: transparent;
+        padding: 9px 6px;
+        border-radius: 10px;
+        font-family: 'Outfit', sans-serif;
+        font-weight: 800;
+        font-size: 0.82rem;
+        color: #64748b;
+        cursor: pointer;
+    }
+    .m-btn.active {
+        background: #ffffff;
+        color: #0f172a;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+    .knot-pills {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding-bottom: 4px;
+        scrollbar-width: none;
+    }
+    .knot-pill {
+        border: 2px solid #e2e8f0;
+        background: #ffffff;
+        color: #334155;
+        font-family: 'Outfit', sans-serif;
+        font-weight: 800;
+        font-size: 0.78rem;
+        padding: 7px 12px;
+        border-radius: 99px;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+    .knot-pill.active {
+        border-color: #f59e0b;
+        background: #fef3c7;
+        color: #92400e;
+    }
+    .knot-stage-card { border: 2px solid #e2e8f0; }
+    .step-pill {
+        background: #e0f2fe;
+        color: #0369a1;
+        font-size: 0.74rem;
+        font-weight: 800;
+        padding: 4px 10px;
+        border-radius: 99px;
+    }
+    .rope-svg-box { border: 2px solid #bae6fd; }
+    .rope-draw-anim {
+        stroke-dasharray: 600;
+        stroke-dashoffset: 600;
+        animation: drawRope 1.05s ease-out forwards;
+    }
+    @@keyframes drawRope {
+        to { stroke-dashoffset: 0; }
+    }
+    .tip-pulse {
+        animation: tipGlow 0.9s infinite alternate ease-in-out;
+    }
+    @@keyframes tipGlow {
+        from { opacity: 0.7; }
+        to { opacity: 1; }
+    }
+    .step-explain-box {
+        background: #f8fafc;
+        border: 1.5px solid #e2e8f0;
+    }
+    .s-dot {
+        width: 24px;
+        height: 8px;
+        border-radius: 99px;
+        background: #cbd5e1;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .s-dot.done { background: #38bdf8; }
+    .s-dot.active { width: 38px; background: #f59e0b; }
+    .memory-trick-box {
+        background: #fffbeb;
+        border: 1.5px solid #fde68a;
+        color: #78350f;
+        font-size: 0.78rem;
+        line-height: 1.48;
+    }
+    .quiz-knot-btn {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        padding: 12px 14px;
+        border: 2px solid #e2e8f0;
+        border-bottom: 4px solid #cbd5e1;
+        border-radius: 14px;
+        background: #f8fafc;
+        color: #0f172a;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.88rem;
+        cursor: pointer;
+    }
+    .quiz-knot-btn.correct { border-color: #22c55e; background: #dcfce7; color: #166534; }
+    .quiz-knot-btn.wrong { border-color: #f43f5e; background: #ffe4e6; color: #9f1239; }
+    .w-full { width: 100%; }
+</style>
+
+@code {
+    private int _selectedKnotIdx = 0;
+    private int _stepIdx = 0;
+    private bool _autoPlaying = false;
+    private System.Threading.Timer? _playTimer;
+
+    private bool _quizMode = false;
+    private int _quizIndex = 0;
+    private int _quizScore = 0;
+    private string? _quizPickedId;
+    private bool _quizFinished = false;
+    private bool _showConfetti = false;
+
+    private bool IsTr => Loc.CurrentLanguage == "tr";
+
+    private readonly List<KnotDef> _knots = new()
+    {
+        new("figure8", "8️⃣", "Sekizli", "Figure-8", "Sekizli Düğüm (Figure-8)", "Figure-8 Stopper Knot",
+            "Iskotanın makaradan kaçmasını önleyen durdurucu düğüm.", "Essential stopper knot to keep sheets from running out.",
+            "Önce bir halka (S harfi), sonra ucu arkadan dolaştır ve gözden geçir — tam 8 rakamı!",
+            "Make an S-loop, wrap around the back, and poke through the eye—looks just like an 8!",
+            new()
+            {
+                new("1. İlmek (Bight) Oluştur", "1. Form a Loop", "Halatın ucunu üstten kıvırarak büyük bir halka yap.", "Cross the working end over the standing line to make a loop.",
+                    "M 40,145 Q 140,145 180,100", "M 180,100 C 215,50 115,35 125,95", 125, 95),
+                new("2. Arkadan Dolaştır", "2. Wrap Behind", "Sarı ucu ana halatın arkasından tam tur dolaştır.", "Pass the working end completely behind the standing line.",
+                    "M 40,145 Q 140,145 180,100 C 215,50 115,35 125,95", "M 125,95 C 135,140 230,155 245,105", 245, 105),
+                new("3. Gözden İçeri Sok", "3. Poke Through Eye", "Sarı ucu yukarıdaki ilk halkanın içinden öne doğru geçir!", "Tuck the working end down through the top loop!",
+                    "M 40,145 Q 130,145 170,100 C 210,45 110,35 125,95 C 135,140 230,155 245,105", "M 245,105 C 255,60 190,45 175,85 L 220,128", 220, 128),
+                new("4. İki Uçtan Çek & Sık!", "4. Dress & Tighten!", "Her iki ucu çekince kusursuz '8' şekli ortaya çıkar; kolayca çözülür!", "Pull both ends tight for a neat '8' that never jams!",
+                    "M 35,105 C 95,105 130,60 175,100 C 220,140 255,95 320,95", "M 135,118 C 155,55 210,55 225,118 C 200,148 155,145 135,118", 225, 118)
+            }),
+
+        new("bowline", "🐇", "İzbarço", "Bowline", "İzbarço Bağı (Düğümlerin Kralı)", "Bowline (King of Knots)",
+            "Yük altında asla sıkışmayan, kolay çözülen sabit kasa (halka) bağı.", "Forms a rock-solid fixed loop that never jams under heavy load.",
+            "🐇 Tavşan delikten çıkar, ağacın etrafından dolanır ve tekrar deliğe girer!",
+            "🐇 The rabbit comes OUT of the hole, goes AROUND the tree, and back DOWN the hole!",
+            new()
+            {
+                new("1. 'Tavşan Deliği' Yap", "1. Make the 'Rabbit Hole'", "Ana halat üstte kalacak şekilde küçük bir halka oluştur.", "Form a small overhand loop with the standing part underneath.",
+                    "M 180,185 L 180,115 C 180,75 135,75 135,105 C 135,130 185,130 185,95 L 185,25", "M 245,165 Q 230,130 205,115", 205, 115),
+                new("2. Tavşan Delikten Çıkar", "2. Rabbit Comes Out of Hole", "Sarı ucu alttan yukarıya doğru deliğin içinden geçir.", "Push the working end UP through the small loop from underneath.",
+                    "M 180,185 L 180,115 C 180,75 135,75 135,105 C 135,130 185,130 185,95 L 185,25", "M 245,165 C 245,135 160,135 160,102", 160, 102),
+                new("3. Ağacın Arkasından Dolanır", "3. Around the Tree", "Sarı ucu dikey ana halatın (ağacın) arkasından dolaştır.", "Wrap the working end behind the standing part ('the tree').",
+                    "M 180,185 L 180,115 C 180,75 135,75 135,105 C 135,130 185,130 185,95 L 185,25", "M 160,102 C 155,60 225,55 210,85", 210, 85),
+                new("4. Tekrar Deliğe Gir & Sık!", "4. Back Down the Hole!", "Sarı ucu aynı delikten aşağı sok ve ana halatı çek — kasa kilitlendi!", "Tuck back down the same hole and pull taut—solid fixed loop!",
+                    "M 180,185 C 105,185 105,120 155,102 C 175,90 185,60 185,20", "M 160,102 C 155,60 225,58 205,92 L 165,128 L 210,160", 210, 160)
+            }),
+
+        new("clove", "⚓", "Kazık", "Clove Hitch", "Kazık Bağı (Clove Hitch)", "Clove Hitch",
+            "Usturmaçaları vardavelaya veya halatı babaya hızla bağlamak için.", "Fast, adjustable hitch for tying fenders to lifelines or a piling.",
+            "Bir tur sar, çapraz üstünden geç, ikinci turu at ve kendi altından sıkıştır — X şekli görünmeli!",
+            "Wrap once, cross over to make an X, wrap again, and tuck under the crossing turn!",
+            new()
+            {
+                new("1. Direk Etrafında İlk Tur", "1. First Turn Around Post", "Halatı direğin etrafından önden arkaya bir tam tur sar.", "Pass the rope around the post from front to back.",
+                    "M 45,130 L 155,130", "M 155,130 Q 180,138 205,125", 205, 125),
+                new("2. Çapraz Üstten Geç (X)", "2. Cross Over (Make an X)", "Ucu kendi üstünden çapraz geçerek yukarı doğru sar.", "Cross the working end diagonally over the first wrap.",
+                    "M 45,130 L 205,125", "M 205,125 L 155,82 L 205,72", 205, 72),
+                new("3. İkinci Turu Kendi Altından Sok", "3. Tuck Under Second Turn", "Ucu ikinci turun altından kaydırarak kilitle!", "Slide the working end underneath the crossing wrap!",
+                    "M 45,130 L 205,125 L 155,82", "M 155,82 Q 180,68 205,76 L 180,102 L 295,62", 295, 62),
+                new("4. Gerdir & Kontrol Et!", "4. Pull Taut & Verify X!", "Ortada net bir çapraz (X) varsa bağın hazır — usturmaçan düşmez!", "Check for a clean X lock—adjust height anytime in seconds!",
+                    "M 45,128 L 205,120 M 155,84 L 205,78", "M 155,122 L 205,80 M 180,98 L 305,68", 305, 68)
+            }),
+
+        new("reef", "🪢", "Camadan", "Reef Knot", "Camadan Bağı (Reef / Square)", "Reef (Square) Knot",
+            "Yelken camadan iplerini veya aynı kalınlıkta iki halatı bağlamak için.", "Joins two equal-thickness lines or secures a reefed sail.",
+            "Sağ solun üstüne → sonra Sol sağın üstüne! İki halka simetrik kucaklaşmalı.",
+            "Right over Left, then Left over Right! Two symmetric loops hugging each other.",
+            new()
+            {
+                new("1. İki Ucu Yan Yana Getir", "1. Meet Two Equal Ends", "Mavi ve sarı iki eşit halat ucunu karşılıklı getir.", "Bring two equal-diameter rope ends together.",
+                    "M 35,110 L 165,110", "M 325,110 L 195,110", 195, 110),
+                new("2. Sağ Solun Üstüne (1. Yarım)", "2. Right Over Left", "Sarı ucu mavinin üstünden geçirip altından dolaştır.", "Cross the yellow end over the blue and tuck underneath.",
+                    "M 35,115 Q 130,120 185,95", "M 325,115 Q 230,120 175,95 Q 150,70 190,65", 190, 65),
+                new("3. Sol Sağın Üstüne (2. Yarım)", "3. Left Over Right", "Şimdi ters yönde (Sol sağın üstüne) ikinci yarım düğümü at.", "Now cross Left over Right to lock symmetrically.",
+                    "M 35,115 C 125,115 135,65 185,65 C 215,65 215,125 180,125", "M 325,115 C 235,115 225,65 175,65 C 145,65 145,125 185,125", 185, 125),
+                new("4. Simetrik Kilit!", "4. Symmetric Flat Lock!", "İki halka birbirini kucaklıyor — yük yoksa tek itişle pat diye çözülür!", "Two clean interlocking loops—breaks open effortlessly when unloaded!",
+                    "M 35,100 C 110,100 130,65 175,85 C 195,95 195,125 160,125 L 115,125", "M 325,100 C 250,100 230,65 185,85 C 165,95 165,125 200,125 L 245,125", 245, 125)
+            }),
+
+        new("cleat", "🪝", "Koçboynuzu", "Cleat Hitch", "Koçboynuzu Bağı (Cleat Hitch)", "Cleat Hitch",
+            "Tekneyi marinada iskeledeki koçboynuzuna güvenle bağlamak için.", "Secures your dock lines tightly to any harbor horn cleat.",
+            "Önce tabana 1 tam tur, sonra '8' çizerek çapraz sar, son turu ters çevirip kilitle!",
+            "One full turn around the base, figure-8 across the horns, finish with a locking half-hitch!",
+            new()
+            {
+                new("1. Tabanda 1 Tam Tur", "1. Full Turn Around Base", "Gelen halatı önce koçboynuzunun uzak boynuzuna ve tabanına 1 tur sar.", "Lead line to the far horn and take one full wrap around the base.",
+                    "M 35,165 L 155,110", "M 155,110 L 245,92 Q 210,118 135,105", 135, 105),
+                new("2. İlk Çapraz (8 Çiz)", "2. First Figure-8 Cross", "Halatı üstten çapraz geçirerek diğer boynuzun altından dolan.", "Cross diagonally over the top to wrap under the opposite horn.",
+                    "M 35,165 L 155,110 L 245,92", "M 135,105 L 115,82 L 242,96", 242, 96),
+                new("3. Kilit Halkasını Ters Çevir!", "3. Twist Locking Half-Hitch!", "Son halkayı yarım tur çevirip (altından geçecek şekilde) boynuza oturt.", "Flip an underhand loop onto the horn so the tail tucks underneath.",
+                    "M 35,165 L 155,110 L 245,92 M 115,82 L 242,96", "M 242,96 L 122,84 C 95,70 115,120 155,102 L 285,155", 285, 155),
+                new("4. Kusursuz Marina Kilidi!", "4. Pro Harbor Lock!", "Tekne ne kadar çekerse çeksin kaymaz ama çözmek sadece 1 saniye sürer!", "Holds any yacht securely yet casts off in 1 second!",
+                    "M 35,165 L 145,105 M 115,82 L 242,96", "M 242,96 L 122,84 L 220,104 L 305,152", 305, 152)
+            })
+    };
+
+    private readonly List<KnotQuizItem> _quizQuestions = new()
+    {
+        new("Iskota halatının makaradan tamamen çıkıp kaçmasını önlemek için ucuna hangi düğüm atılır?", "Which stopper knot keeps a sail sheet from slipping through a block?", "figure8"),
+        new("Yük altında asla sıkışmayan, kolay çözülen sabit bir halka (kasa) için 'Düğümlerin Kralı' hangisidir?", "Which 'King of Knots' creates a strong fixed loop that never jams?", "bowline"),
+        new("Usturmaçayı yan korkuluğa (vardavela) saniyeler içinde asıp yüksekliğini ayarlamak için hangisi kullanılır?", "Which hitch ties fenders to a lifeline quickly with easy height adjustment?", "clove"),
+        new("Yelkeni küçültürken camadan iplerini veya aynı kalınlıkta iki halatı birleştirmek için hangi bağ atılır?", "Which flat knot ties two equal lines or secures a reefed sail?", "reef"),
+        new("Marinaya yanaştın! Palamar halatını iskeledeki metal boynuzlara hangi bağ ile kilitlersin?", "You docked at the marina! Which hitch secures your mooring line to the dock cleat?", "cleat")
+    };
+
+    protected override void OnInitialized()
+    {
+        Loc.OnChange += StateHasChanged;
+    }
+
+    private async Task SwitchMode(bool quiz)
+    {
+        StopAutoPlay();
+        await SoundFx.PlayClickAsync();
+        _quizMode = quiz;
+        if (quiz) ResetQuizInternal();
+    }
+
+    private async Task SelectKnot(int idx)
+    {
+        StopAutoPlay();
+        await SoundFx.PlayClickAsync();
+        _selectedKnotIdx = idx;
+        _stepIdx = 0;
+    }
+
+    private async Task JumpStep(int s)
+    {
+        StopAutoPlay();
+        await SoundFx.PlayClickAsync();
+        _stepIdx = s;
+    }
+
+    private async Task PrevStep()
+    {
+        StopAutoPlay();
+        if (_stepIdx > 0)
+        {
+            await SoundFx.PlayClickAsync();
+            _stepIdx--;
+        }
+    }
+
+    private async Task NextStep()
+    {
+        StopAutoPlay();
+        await SoundFx.PlayClickAsync();
+        var count = _knots[_selectedKnotIdx].Steps.Count;
+        _stepIdx = (_stepIdx + 1) % count;
+    }
+
+    private async Task ToggleAutoPlay()
+    {
+        await SoundFx.PlayClickAsync();
+        if (_autoPlaying)
+        {
+            StopAutoPlay();
+            return;
+        }
+        _autoPlaying = true;
+        _playTimer = new System.Threading.Timer(_ =>
+        {
+            InvokeAsync(() =>
+            {
+                if (!_autoPlaying) return;
+                var count = _knots[_selectedKnotIdx].Steps.Count;
+                _stepIdx = (_stepIdx + 1) % count;
+                StateHasChanged();
+            });
+        }, null, 1800, 1800);
+    }
+
+    private void StopAutoPlay()
+    {
+        _autoPlaying = false;
+        _playTimer?.Dispose();
+        _playTimer = null;
+    }
+
+    private async Task AnswerQuiz(string knotId)
+    {
+        if (_quizPickedId != null) return;
+        _quizPickedId = knotId;
+        var q = _quizQuestions[_quizIndex];
+        if (knotId == q.AnswerId)
+        {
+            _quizScore++;
+            await SoundFx.PlayCorrectAsync();
+        }
+        else
+        {
+            await SoundFx.PlayWrongAsync();
+        }
+        StateHasChanged();
+        await Task.Delay(950);
+
+        _quizPickedId = null;
+        if (_quizIndex + 1 < _quizQuestions.Count)
+        {
+            _quizIndex++;
+        }
+        else
+        {
+            _quizFinished = true;
+            _showConfetti = _quizScore >= 4;
+            int pct = (int)Math.Round(_quizScore * 100.0 / _quizQuestions.Count);
+            StateStore.RecordMiniGameScore("knots", pct, 30);
+            await SoundFx.PlayVictoryAsync();
+            Snackbar.Add(IsTr ? $"Düğüm Sınavı tamamlandı! (%{pct} • +30 XP)" : $"Knot Quiz complete! ({pct}% • +30 XP)", Severity.Success);
+        }
+        StateHasChanged();
+    }
+
+    private void ResetQuiz()
+    {
+        ResetQuizInternal();
+    }
+
+    private void ResetQuizInternal()
+    {
+        _quizIndex = 0;
+        _quizScore = 0;
+        _quizPickedId = null;
+        _quizFinished = false;
+        _showConfetti = false;
+    }
+
+    private async Task GoBack()
+    {
+        StopAutoPlay();
+        await SoundFx.PlayClickAsync();
+        Navigation.NavigateTo("/games");
+    }
+
+    public void Dispose()
+    {
+        StopAutoPlay();
+        Loc.OnChange -= StateHasChanged;
+    }
+
+    private record KnotStep(string TitleTr, string TitleEn, string DescTr, string DescEn, string BasePath, string ActivePath, int TipX, int TipY);
+    private record KnotDef(string Id, string Emoji, string ShortTr, string ShortEn, string NameTr, string NameEn, string UseTr, string UseEn, string TrickTr, string TrickEn, List<KnotStep> Steps);
+    private record KnotQuizItem(string PromptTr, string PromptEn, string AnswerId);
+}
