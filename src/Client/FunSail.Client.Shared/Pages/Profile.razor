@@ -25,7 +25,7 @@
         else
         {
             <div class="d-flex align-center justify-center gap-1 mb-1">
-                <MudText Typo="Typo.h5" Class="fw-bold text-navy font-outfit">@StateStore.Stats.FirstName @StateStore.Stats.LastName</MudText>
+                <MudText Typo="Typo.h5" Class="fw-bold text-navy font-outfit">@StateStore.GetDisplayCaptainName(Loc.CurrentLanguage)</MudText>
                 <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="StartEditName" />
             </div>
         }
@@ -340,7 +340,7 @@
                         FunSail %100 ücretsiz ve reklamsız bir eğitim oyunudur. Kişisel verilerinizi toplamaz, satmaz ve dış sunuculara göndermeyiz.
                     </div>
                     <p><b>1. Yerel Kaptan Hesabı & Kayıt:</b> İsteğe bağlı oluşturduğunuz Kaptan Hesabı (e-posta etiketi, SHA-256 tuzlanmış şifre özeti), XP puanları, tamamlanan adalar, sınav sertifikası, rozetler, tekne görünümleri ve mutfak listeniz yalnızca kendi cihazınızda saklanır.</p>
-                    <p><b>2. Harita Görünümü:</b> Dersler, mini oyunlar ve simülatör tamamen çevrimdışı çalışır. Yalnızca <i>Keşfet → Limanlar → Harita</i> sekmesini açarsanız OpenStreetMap üzerinden harita karoları yüklenir.</p>
+                    <p><b>2. Harita & Canlı Deniz Hava Durumu:</b> Dersler, mini oyunlar, rüzgar gülü, Beaufort ölçeği ve simülatör tamamen çevrimdışı çalışır. Yalnızca <i>Keşfet → Limanlar → Harita</i> sekmesinde OpenStreetMap karoları, <i>Keşfet → Aletler → Hava</i> sekmesinde ise seçtiğiniz bölgenin anonim rüzgar/dalga tahmini için ücretsiz Open-Meteo servisinden veri alınır (cihaz GPS konumu asla okunmaz veya gönderilmez).</p>
                     <p><b>3. Çocuk Güvenliği:</b> Hiçbir yaş grubundan kişisel bilgi toplanmaz veya dış sunuculara iletilmez (KVKK, GDPR ve COPPA uyumludur).</p>
                     <p><b>4. Hesap & Veri Silme:</b> Profil ekranındaki <i>Hesabı Kalıcı Olarak Sil</i> düğmesi ile hesabınızı ve cihazınızdaki tüm veriyi anında silebilirsiniz.</p>
                     <p><b>5. Güvenlik Uyarısı:</b> FunSail karada eğitim ve pratik amaçlıdır. Gerçek suda her zaman onaylı can yeleği kullanın ve sertifikalı eğitmenle çalışın.</p>
@@ -353,7 +353,7 @@
                         FunSail is 100% free and ad-free. We never collect, sell, or transmit your personal data to external servers.
                     </div>
                     <p><b>1. On-Device Account & Storage:</b> Optional local Captain Accounts (email label & salted SHA-256 password hash), Knots XP, completed islands, exam certificate, badges, boat skins, and galley checklist stay strictly on your own device.</p>
-                    <p><b>2. Map View:</b> Lessons, mini-games, and the 2D simulator run 100% offline. Only the optional <i>Explore → Marinas → Map</i> view fetches map tiles from OpenStreetMap.</p>
+                    <p><b>2. Map & Live Marine Weather:</b> Lessons, mini-games, wind rose, Beaufort scale, and the 2D simulator run 100% offline. Only the optional <i>Explore → Marinas → Map</i> view fetches tiles from OpenStreetMap, and <i>Explore → Toolkit → Weather</i> fetches anonymous wind/wave forecasts for your chosen region from Open-Meteo (device GPS is never accessed or sent).</p>
                     <p><b>3. Children's Privacy:</b> Zero personal data is collected or transmitted from users of any age (COPPA, GDPR & KVKK compliant).</p>
                     <p><b>4. Account & Data Deletion:</b> Permanently delete your Captain Account and all local data anytime via <i>Profile → Delete Account Permanently</i> or by uninstalling the app.</p>
                     <p><b>5. Safety Notice:</b> FunSail is an educational simulator. Always wear a certified lifejacket and train with a qualified instructor on real water.</p>

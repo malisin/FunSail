@@ -237,6 +237,16 @@ namespace FunSail.Client.Shared.Services
 
         // ==================== ACCOUNT & MEMBERSHIP API ====================
 
+        public string GetDisplayCaptainName(string lang)
+        {
+            var full = $"{Stats.FirstName} {Stats.LastName}".Trim();
+            if (string.IsNullOrWhiteSpace(full) || full.Equals("Kaptan Adayı", StringComparison.OrdinalIgnoreCase))
+            {
+                return lang == "tr" ? "Kaptan Adayı" : "Cadet Captain";
+            }
+            return full;
+        }
+
         public List<SavedAccountSummary> GetSavedAccountSummaries()
         {
             return _accounts.Values

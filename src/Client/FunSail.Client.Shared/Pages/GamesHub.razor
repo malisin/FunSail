@@ -727,7 +727,7 @@
                     <!-- Marine VHF Radio Screen Display -->
                     <div class="vhf-radio-bezel rounded-2xl pa-4 mb-3">
                         <div class="d-flex justify-space-between align-center mb-2">
-                            <span class="vhf-ch-badge">@vhf.ChannelBadge</span>
+                            <span class="vhf-ch-badge">@(IsTr ? vhf.ChannelBadgeTr : vhf.ChannelBadgeEn)</span>
                             <span class="vhf-signal">📶 25W • INTL</span>
                         </div>
                         <div class="vhf-lcd-screen pa-3 rounded-xl">
@@ -1087,7 +1087,7 @@
 
     // Game 6: VHF Radio & NATO Phonetic
     private record VhfScenario(
-        string ChannelBadge,
+        string ChannelBadgeTr, string ChannelBadgeEn,
         string PromptTitleTr, string PromptTitleEn,
         string PromptBodyTr, string PromptBodyEn,
         List<string> OptionsTr, List<string> OptionsEn,
@@ -1494,7 +1494,7 @@
         _vhfScenarios = new()
         {
             new(
-                "CH 16 • ACİL",
+                "CH 16 • ACİL", "CH 16 • DISTRESS",
                 "Acil Durum Kanalı", "Emergency Channel",
                 "Tekneniz su alıyor ve batma tehlikesi var! Hangi VHF kanalından hangi çağrıyı yaparsınız?",
                 "Your boat is taking on water with immediate danger to life! Which channel & call do you transmit?",
@@ -1505,7 +1505,7 @@
                 "MAYDAY (spoken 3 times on Channel 16) is strictly for grave and imminent danger to life or vessel!"
             ),
             new(
-                "CH 16 • İVEDİLİK",
+                "CH 16 • İVEDİLİK", "CH 16 • URGENCY",
                 "Motor Arızası (Batma Tehlikesi Yok)", "Engine Failure (Not Sinking)",
                 "Açık denizde motorunuz bozuldu, sürükleniyorsunuz ama acil hayati tehlike yok. Yardım/çekilme için hangi çağrı yapılır?",
                 "Your engine failed offshore and you need a tow, with no immediate danger to life. Which call do you use?",
@@ -1516,7 +1516,7 @@
                 "PAN-PAN is the Urgency call—serious situation needing assistance, without immediate threat to life!"
             ),
             new(
-                "CH 72 / 73 • MARİNA",
+                "CH 72 / 73 • MARİNA", "CH 72 / 73 • MARINA",
                 "Marina Giriş İzni", "Marina Berth Request",
                 "Yalıkavak veya Göcek Marinaya yanaşmak için palamar botu isteyeceksiniz. Hangi kanaldan çağrı yaparsınız?",
                 "You are approaching a marina and need mooring assistance from the marina dinghy. Which channel?",
@@ -1527,7 +1527,7 @@
                 "Never tie up Channel 16 for docking! Check Explore → Marinas for each harbor's dedicated VHF working channel!"
             ),
             new(
-                "NATO FONETİK",
+                "NATO FONETİK", "NATO PHONETIC",
                 "Tekne Adını Kodla!", "Spell Boat Name!",
                 "Telsizde cızırtı var! Teknenizin adı 'EGE'. Uluslararası NATO Fonetik Alfabesiyle nasıl kodlarsınız?",
                 "Radio reception is static! Spell the boat name 'SEA' using the NATO Phonetic Alphabet:",
@@ -1538,7 +1538,7 @@
                 "NATO Phonetic Alphabet (Alfa, Bravo, Charlie, Delta, Echo... Sierra!) ensures crystal-clear radio spelling!"
             ),
             new(
-                "CH 16 • PROSEDÜR",
+                "CH 16 • PROSEDÜR", "CH 16 • PROCEDURE",
                 "Konuşmayı Bitirme Sözü", "Ending a Transmission",
                 "Telsizde mesajınızı söylediniz ve karşı taraftan CEVAP BEKLİYORSUNUZ. Cümle sonunda ne dersiniz?",
                 "You finished speaking on VHF and are WAITING for the other station to reply. What word do you say?",

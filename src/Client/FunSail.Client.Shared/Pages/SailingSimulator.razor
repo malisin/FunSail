@@ -282,7 +282,7 @@
         <div class="salty-bubble d-flex align-center gap-2 glassmorphic border border-light rounded-2xl pa-2 px-3 shadow-md">
             <SaltyMascot Mood="@_saltyMood" SizePx="42" />
             <div class="flex-grow-1">
-                <MudText Typo="Typo.caption" Class="fw-bold text-primary font-outfit uppercase" Style="font-size: 0.66rem;">KAPTAN SALTY</MudText>
+                <MudText Typo="Typo.caption" Class="fw-bold text-primary font-outfit uppercase" Style="font-size: 0.66rem;">@(IsTr ? "KAPTAN SALTY" : "CAPTAIN SALTY")</MudText>
                 <MudText Typo="Typo.caption" Class="text-navy fw-medium d-block" Style="line-height: 1.25;">
                     @((MarkupString)_saltyMessage)
                 </MudText>

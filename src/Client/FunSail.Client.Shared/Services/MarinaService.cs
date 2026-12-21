@@ -10,6 +10,8 @@ namespace FunSail.Client.Shared.Services
         public string Name { get; set; } = string.Empty;
         public string City { get; set; } = string.Empty;
         public string Country { get; set; } = string.Empty;
+        public string CityEn { get; set; } = string.Empty;
+        public string CountryEn { get; set; } = string.Empty;
         public string Category { get; set; } = string.Empty; // "Marina", "Port", "YachtClub"
         public double Latitude { get; set; }
         public double Longitude { get; set; }
@@ -27,6 +29,14 @@ namespace FunSail.Client.Shared.Services
         {
             return lang == "tr" ? DescriptionTr : DescriptionEn;
         }
+
+        public string GetLocationLabel(string lang)
+        {
+            if (lang == "tr") return $"{City}, {Country}";
+            var c = string.IsNullOrWhiteSpace(CityEn) ? City : CityEn;
+            var co = string.IsNullOrWhiteSpace(CountryEn) ? Country : CountryEn;
+            return c.Equals(co, StringComparison.OrdinalIgnoreCase) ? co : $"{c}, {co}";
+        }
     }
 
     public class MarinaService
@@ -43,6 +53,8 @@ namespace FunSail.Client.Shared.Services
                     Name = "Yalıkavak Marina",
                     City = "Bodrum",
                     Country = "Türkiye",
+                    CityEn = "Bodrum",
+                    CountryEn = "Turkey",
                     Category = "Marina",
                     Latitude = 37.1030,
                     Longitude = 27.2870,
@@ -62,6 +74,8 @@ namespace FunSail.Client.Shared.Services
                     Name = "Port Hercule",
                     City = "Monako",
                     Country = "Monako",
+                    CityEn = "Monaco",
+                    CountryEn = "Monaco",
                     Category = "Port",
                     Latitude = 43.7347,
                     Longitude = 7.4267,
@@ -81,6 +95,8 @@ namespace FunSail.Client.Shared.Services
                     Name = "Setur Kalamış & Fenerbahçe Marina",
                     City = "İstanbul",
                     Country = "Türkiye",
+                    CityEn = "Istanbul",
+                    CountryEn = "Turkey",
                     Category = "Marina",
                     Latitude = 40.9780,
                     Longitude = 29.0350,
@@ -100,6 +116,8 @@ namespace FunSail.Client.Shared.Services
                     Name = "Marina di Portofino",
                     City = "Portofino",
                     Country = "İtalya",
+                    CityEn = "Portofino",
+                    CountryEn = "Italy",
                     Category = "YachtClub",
                     Latitude = 44.3033,
                     Longitude = 9.2092,
@@ -119,6 +137,8 @@ namespace FunSail.Client.Shared.Services
                     Name = "Miami Beach Marina",
                     City = "Miami",
                     Country = "ABD",
+                    CityEn = "Miami",
+                    CountryEn = "USA",
                     Category = "Marina",
                     Latitude = 25.7690,
                     Longitude = -80.1330,
@@ -138,6 +158,8 @@ namespace FunSail.Client.Shared.Services
                     Name = "Sydney Superyacht Marina",
                     City = "Sidney",
                     Country = "Avustralya",
+                    CityEn = "Sydney",
+                    CountryEn = "Australia",
                     Category = "Marina",
                     Latitude = -33.8710,
                     Longitude = 151.1850,
@@ -157,6 +179,8 @@ namespace FunSail.Client.Shared.Services
                     Name = "Yokohama Bayside Marina",
                     City = "Yokohama",
                     Country = "Japonya",
+                    CityEn = "Yokohama",
+                    CountryEn = "Japan",
                     Category = "Marina",
                     Latitude = 35.3800,
                     Longitude = 139.6450,
@@ -176,6 +200,8 @@ namespace FunSail.Client.Shared.Services
                     Name = "V&A Waterfront Marina",
                     City = "Cape Town",
                     Country = "Güney Afrika",
+                    CityEn = "Cape Town",
+                    CountryEn = "South Africa",
                     Category = "Port",
                     Latitude = -33.9050,
                     Longitude = 18.4230,
@@ -195,6 +221,8 @@ namespace FunSail.Client.Shared.Services
                     Name = "Port de Saint-Tropez",
                     City = "Saint-Tropez",
                     Country = "Fransa",
+                    CityEn = "Saint-Tropez",
+                    CountryEn = "France",
                     Category = "Port",
                     Latitude = 43.2720,
                     Longitude = 6.6380,
@@ -214,6 +242,8 @@ namespace FunSail.Client.Shared.Services
                     Name = "D-Marin Göcek",
                     City = "Fethiye / Muğla",
                     Country = "Türkiye",
+                    CityEn = "Fethiye / Muğla",
+                    CountryEn = "Turkey",
                     Category = "Marina",
                     Latitude = 36.7485,
                     Longitude = 28.9436,
@@ -233,6 +263,8 @@ namespace FunSail.Client.Shared.Services
                     Name = "Marmaris Netsel Marina",
                     City = "Marmaris",
                     Country = "Türkiye",
+                    CityEn = "Marmaris",
+                    CountryEn = "Turkey",
                     Category = "Marina",
                     Latitude = 36.8505,
                     Longitude = 28.2768,
@@ -252,6 +284,8 @@ namespace FunSail.Client.Shared.Services
                     Name = "IC Çeşme Marina",
                     City = "İzmir / Çeşme",
                     Country = "Türkiye",
+                    CityEn = "Izmir / Çeşme",
+                    CountryEn = "Turkey",
                     Category = "Marina",
                     Latitude = 38.3228,
                     Longitude = 26.3005,
@@ -271,6 +305,8 @@ namespace FunSail.Client.Shared.Services
                     Name = "Setur Kaş Marina",
                     City = "Antalya / Kaş",
                     Country = "Türkiye",
+                    CityEn = "Antalya / Kaş",
+                    CountryEn = "Turkey",
                     Category = "Marina",
                     Latitude = 36.2016,
                     Longitude = 29.6226,
@@ -290,6 +326,8 @@ namespace FunSail.Client.Shared.Services
                     Name = "Alimos Marina",
                     City = "Atina",
                     Country = "Yunanistan",
+                    CityEn = "Athens",
+                    CountryEn = "Greece",
                     Category = "Marina",
                     Latitude = 37.9125,
                     Longitude = 23.7022,
@@ -309,6 +347,8 @@ namespace FunSail.Client.Shared.Services
                     Name = "ACI Marina Split",
                     City = "Split",
                     Country = "Hırvatistan",
+                    CityEn = "Split",
+                    CountryEn = "Croatia",
                     Category = "YachtClub",
                     Latitude = 43.5015,
                     Longitude = 16.4285,
@@ -345,7 +385,9 @@ namespace FunSail.Client.Shared.Services
                 result = result.Where(m => 
                     m.Name.ToLowerInvariant().Contains(q) ||
                     m.City.ToLowerInvariant().Contains(q) ||
-                    m.Country.ToLowerInvariant().Contains(q));
+                    m.Country.ToLowerInvariant().Contains(q) ||
+                    m.CityEn.ToLowerInvariant().Contains(q) ||
+                    m.CountryEn.ToLowerInvariant().Contains(q));
             }
 
             if (!string.IsNullOrWhiteSpace(category) && !category.Equals("All", StringComparison.OrdinalIgnoreCase))

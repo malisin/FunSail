@@ -74,7 +74,7 @@
                 <div class="wx-metric-box">
                     <span class="wx-m-lbl">🌡️ @(IsTr ? "Hava / Deniz" : "Air / Sea")</span>
                     <span class="wx-m-val">@($"{_report.AirTempC:0}°C")</span>
-                    <span class="wx-m-sub">@(_report.SeaTempC.HasValue ? (IsTr ? $"Su: {_report.SeaTempC:0.0}°C" : $"Sea: {_report.SeaTempC:0.0}°C") : $"Nem: %{_report.HumidityPercent}")</span>
+                    <span class="wx-m-sub">@(_report.SeaTempC.HasValue ? (IsTr ? $"Su: {_report.SeaTempC:0.0}°C" : $"Sea: {_report.SeaTempC:0.0}°C") : (IsTr ? $"Nem: %{_report.HumidityPercent}" : $"Humidity: {_report.HumidityPercent}%"))</span>
                 </div>
                 <div class="wx-metric-box">
                     <span class="wx-m-lbl">🧭 @(IsTr ? "Basınç" : "Pressure")</span>
@@ -163,11 +163,11 @@
                 <text x="120" y="125" text-anchor="middle" font-size="14">⛵</text>
 
                 <!-- 8 Direction Labels -->
-                <text x="120" y="16" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0369a1">N • @(IsTr ? "Yıldız" : "N")</text>
+                <text x="120" y="16" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0369a1">@(IsTr ? "N • Yıldız" : "N")</text>
                 <text x="206" y="48" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0369a1">@(IsTr ? "Poyraz" : "NE")</text>
                 <text x="228" y="124" text-anchor="middle" font-size="10" font-weight="800" fill="#0d9488">E</text>
                 <text x="204" y="200" text-anchor="middle" font-size="9.5" font-weight="800" fill="#d97706">@(IsTr ? "Keşiş." : "SE")</text>
-                <text x="120" y="233" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ea580c">S • @(IsTr ? "Kıble" : "S")</text>
+                <text x="120" y="233" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ea580c">@(IsTr ? "S • Kıble" : "S")</text>
                 <text x="36" y="200" text-anchor="middle" font-size="9.5" font-weight="800" fill="#dc2626">@(IsTr ? "Lodos" : "SW")</text>
                 <text x="12" y="124" text-anchor="middle" font-size="10" font-weight="800" fill="#7c3aed">W</text>
                 <text x="36" y="48" text-anchor="middle" font-size="9.5" font-weight="800" fill="#2563eb">@(IsTr ? "Meltem" : "NW")</text>

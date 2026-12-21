@@ -183,7 +183,7 @@
             map: null,
             markers: [],
             dotnet: null,
-            init: function (dotNetHelper, marinasJson) {
+            init: function (dotNetHelper, marinasJson, detailsLabel) {
                 if (typeof L === 'undefined') {
                     console.warn("Leaflet library is not loaded (offline).");
                     return false;
@@ -211,17 +211,19 @@
                     }).addTo(this.map);
 
                     var marinas = JSON.parse(marinasJson);
+                    var btnLabel = detailsLabel || 'Details';
                     var self = this;
 
                     marinas.forEach(function (m) {
                         var marker = L.marker([m.Latitude, m.Longitude]).addTo(self.map);
+                        var locText = m.LocationLabel || (m.City + ', ' + m.Country);
 
                         var popupContent = `
                             <div style="font-family: 'Outfit', sans-serif; padding: 4px; min-width: 150px; text-align: left;">
                                 <h4 style="margin: 0 0 4px 0; color: #1e293b; font-size: 13px; font-weight: 700;">${m.Name}</h4>
-                                <p style="margin: 0 0 8px 0; color: #64748b; font-size: 11px; font-weight: 500;">${m.City}, ${m.Country}</p>
+                                <p style="margin: 0 0 8px 0; color: #64748b; font-size: 11px; font-weight: 500;">${locText}</p>
                                 <button style="background: linear-gradient(135deg, #0ea5e9, #0284c7); color: white; border: none; border-radius: 6px; padding: 6px 12px; font-size: 11px; font-weight: 600; cursor: pointer; width: 100%; box-shadow: 0 2px 4px rgba(14,165,233,0.25);" onclick="window.leafletMapHelper.select('${m.Id}')">
-                                    Detaylar / Details
+                                    ${btnLabel}
                                 </button>
                             </div>
                         `;

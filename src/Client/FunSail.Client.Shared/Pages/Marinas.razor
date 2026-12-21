@@ -66,7 +66,9 @@
             {
                 <div class="text-center py-8">
                     <span style="font-size: 3rem;">🔍</span>
-                    <MudText Typo="Typo.body2" Class="text-secondary mt-2">Sonuç bulunamadı / No results found.</MudText>
+                    <MudText Typo="Typo.body2" Class="text-secondary mt-2">
+                        @(Loc.CurrentLanguage == "tr" ? "Sonuç bulunamadı." : "No results found.")
+                    </MudText>
                 </div>
             }
             else
@@ -77,7 +79,7 @@
                         <div class="d-flex justify-space-between align-start mb-2">
                             <div>
                                 <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">@marina.Name</MudText>
-                                <MudText Typo="Typo.caption" Class="text-secondary">📍 @marina.City, @marina.Country</MudText>
+                                <MudText Typo="Typo.caption" Class="text-secondary">📍 @marina.GetLocationLabel(Loc.CurrentLanguage)</MudText>
                             </div>
                             <span class="category-badge @marina.Category.ToLowerInvariant()">
                                 @GetLocalizedCategory(marina.Category)
@@ -131,10 +133,12 @@
                 <div class="map-offline-overlay d-flex flex-column align-center justify-center pa-6">
                     <span style="font-size: 3rem;">📶</span>
                     <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy text-center mt-2">
-                        Harita yüklenemedi / Map unavailable
+                        @(Loc.CurrentLanguage == "tr" ? "Harita yüklenemedi" : "Map unavailable offline")
                     </MudText>
                     <MudText Typo="Typo.caption" Class="text-secondary text-center mt-1">
-                        İnternet bağlantısını kontrol edin. Marina listesinden devam edebilirsiniz.
+                        @(Loc.CurrentLanguage == "tr"
+                            ? "İnternet bağlantısını kontrol edin. Marina listesinden devam edebilirsiniz."
+                            : "Check your internet connection. You can continue using the offline Marina List.")
                     </MudText>
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Class="mt-3 rounded-lg" OnClick="() => SetMapView(false)">
                         @Loc["marinas_list_view"]
@@ -157,7 +161,7 @@
                         @GetLocalizedCategory(_selectedMarina.Category)
                     </span>
                     <MudText Typo="Typo.h5" Class="fw-bold text-navy font-outfit">@_selectedMarina.Name</MudText>
-                    <MudText Typo="Typo.subtitle2" Class="text-secondary">📍 @_selectedMarina.City, @_selectedMarina.Country</MudText>
+                    <MudText Typo="Typo.subtitle2" Class="text-secondary">📍 @_selectedMarina.GetLocationLabel(Loc.CurrentLanguage)</MudText>
                 </div>
                 <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Default" OnClick="CloseDrawer" />
             </div>
@@ -194,7 +198,7 @@
                             <span style="font-size: 1.25rem;">📻</span>
                             <div>
                                 <MudText Typo="Typo.caption" Class="text-secondary d-block">@Loc["marinas_vhf"]</MudText>
-                                <MudText Typo="Typo.body2" Class="fw-bold text-navy">Kanal / Ch @_selectedMarina.VhfChannel</MudText>
+                                <MudText Typo="Typo.body2" Class="fw-bold text-navy">@(Loc.CurrentLanguage == "tr" ? $"Kanal {_selectedMarina.VhfChannel}" : $"Ch {_selectedMarina.VhfChannel}")</MudText>
                             </div>
                         </div>
                         <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick='() => CopyText(_selectedMarina.VhfChannel, Loc["marinas_vhf"])' />
@@ -536,8 +540,16 @@
         {
             _objRef?.Dispose();
             _objRef = DotNetObjectReference.Create(this);
-            var json = System.Text.Json.JsonSerializer.Serialize(_filteredMarinas);
-            _mapLoadedSuccessfully = await JSRuntime.InvokeAsync<bool>("leafletMapHelper.init", _objRef, json);
+            var payload = _filteredMarinas.Select(m => new
+            {
+                m.Id,
+                m.Name,
+                m.Latitude,
+                m.Longitude,
+                LocationLabel = m.GetLocationLabel(Loc.CurrentLanguage)
+            });
+            var json = System.Text.Json.JsonSerializer.Serialize(payload);
+            _mapLoadedSuccessfully = await JSRuntime.InvokeAsync<bool>("leafletMapHelper.init", _objRef, json, Loc["marinas_details"]);
         }
         catch (Exception ex)
         {
@@ -589,7 +601,7 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Copy failed: {ex.Message}", Severity.Error);
+            Snackbar.Add(Loc.CurrentLanguage == "tr" ? $"Kopyalanamadı: {ex.Message}" : $"Copy failed: {ex.Message}", Severity.Error);
         }
     }
 

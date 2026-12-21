@@ -23,7 +23,7 @@
             <div class="d-flex justify-center mb-2">
                 <SaltyMascot Mood="happy" SizePx="88" />
             </div>
-            <span class="brand-badge">FUNSAIL KAPTAN HESABI</span>
+            <span class="brand-badge">@(IsTr ? "FUNSAIL KAPTAN HESABI" : "FUNSAIL CAPTAIN ACCOUNT")</span>
             <MudText Typo="Typo.h5" Class="fw-bold text-navy font-outfit mt-2">
                 @(_isRegisterTab
                     ? (IsTr ? "Ücretsiz Kaptan Hesabı Aç" : "Create Free Captain Account")
@@ -42,12 +42,13 @@
                 <div class="d-flex flex-column gap-2">
                     @foreach (var acc in _savedAccounts)
                     {
+                        var dispName = (!IsTr && acc.DisplayName.Equals("Kaptan Adayı", StringComparison.OrdinalIgnoreCase)) ? "Cadet Captain" : acc.DisplayName;
                         <div class="saved-acc-row" @onclick="() => SelectSavedAccount(acc)">
                             <span style="font-size: 1.35rem;">@acc.BoatEmoji</span>
                             <div class="flex-grow-1">
-                                <div class="fw-bold text-navy" style="font-size: 0.85rem;">@acc.DisplayName</div>
+                                <div class="fw-bold text-navy" style="font-size: 0.85rem;">@dispName</div>
                                 <div class="text-secondary" style="font-size: 0.72rem;">
-                                    @(acc.IsGuest ? (IsTr ? "Misafir Profil" : "Guest Profile") : acc.Email) • Sv @acc.Level • @acc.CompletedIslands/8 @(IsTr ? "Ada" : "Islands")
+                                    @(acc.IsGuest ? (IsTr ? "Misafir Profil" : "Guest Profile") : acc.Email) • @(IsTr ? $"Sv {acc.Level}" : $"Lv {acc.Level}") • @acc.CompletedIslands/8 @(IsTr ? "Ada" : "Islands")
                                 </div>
                             </div>
                             <span class="select-tag">@(acc.IsGuest ? (IsTr ? "Devam →" : "Go →") : (IsTr ? "Seç" : "Pick"))</span>
@@ -79,7 +80,7 @@
 
             <div>
                 <label class="field-lbl">@(IsTr ? "E-posta Adresi" : "Email Address")</label>
-                <input type="email" class="auth-input w-full" placeholder="kaptan@ornek.com" @bind="_email" maxlength="64" />
+                <input type="email" class="auth-input w-full" placeholder="@(IsTr ? "kaptan@ornek.com" : "captain@example.com")" @bind="_email" maxlength="64" />
             </div>
 
             <div>

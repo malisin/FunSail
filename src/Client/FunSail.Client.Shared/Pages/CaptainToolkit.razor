@@ -277,7 +277,7 @@
                                     <div class="fw-bold text-navy" style="font-size: 0.92rem;">⛵ @entry.RouteTitle</div>
                                     <div class="text-secondary" style="font-size: 0.72rem;">📅 @entry.Date.ToString("dd MMM yyyy")</div>
                                 </div>
-                                <button class="del-log-btn" title="Sil" @onclick="() => DeleteLogEntry(entry.Id)">🗑️</button>
+                                <button class="del-log-btn" title="@(IsTr ? "Sil" : "Delete")" @onclick="() => DeleteLogEntry(entry.Id)">🗑️</button>
                             </div>
                             <div class="d-flex gap-2 mt-2 flex-wrap">
                                 <span class="log-chip">📏 @($"{entry.NauticalMiles:0.0} NM")</span>

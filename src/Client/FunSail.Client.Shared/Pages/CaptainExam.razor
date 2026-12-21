@@ -142,7 +142,7 @@
                     </text>
 
                     <!-- Bottom Signatures & Gold Seal -->
-                    <text x="82" y="246" text-anchor="middle" font-size="10" font-weight="800" fill="#0f172a">Kaptan Salty 🐦</text>
+                    <text x="82" y="246" text-anchor="middle" font-size="10" font-weight="800" fill="#0f172a">@(IsTr ? "Kaptan Salty 🐦" : "Captain Salty 🐦")</text>
                     <line x1="42" y1="252" x2="122" y2="252" stroke="#94a3b8" stroke-width="1" />
                     <text x="82" y="264" text-anchor="middle" font-size="8.5" fill="#64748b">@(IsTr ? "Baş Eğitmen" : "Chief Instructor")</text>
 
@@ -334,7 +334,7 @@
     private System.Timers.Timer? _timer;
 
     private bool IsTr => Loc.CurrentLanguage == "tr";
-    private string CaptainFullName => $"{StateStore.Stats.FirstName} {StateStore.Stats.LastName}".Trim();
+    private string CaptainFullName => StateStore.GetDisplayCaptainName(Loc.CurrentLanguage);
 
     protected override void OnInitialized()
     {
