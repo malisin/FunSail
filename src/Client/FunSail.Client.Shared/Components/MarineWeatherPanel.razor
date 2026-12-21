@@ -1,0 +1,468 @@
+@page "/weather"
+@layout MainLayout
+@implements IDisposable
+@inject MarineWeatherService WeatherSvc
+@inject SoundFxService SoundFx
+
+<div class="weather-panel-wrap">
+    <!-- SECTION 1: LIVE MARINE WEATHER & WAVE DASHBOARD -->
+    <div class="wx-card bg-white rounded-2xl pa-4 shadow-sm mb-4">
+        <div class="d-flex justify-space-between align-center mb-3">
+            <div>
+                <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">
+                    🌊 @(IsTr ? "Canlı Deniz & Dalga Raporu" : "Live Marine & Wave Report")
+                </MudText>
+                <MudText Typo="Typo.caption" Class="text-secondary">
+                    @(IsTr ? "Anlık rüzgar, sağanak, dalga ve seyir tavsiyesi" : "Real-time wind, gusts, waves & go/no-go advisory")
+                </MudText>
+            </div>
+            <button class="wx-refresh-btn" disabled="@_loading" @onclick="RefreshLiveWeather">
+                @(_loading ? "⏳" : "🔄")
+            </button>
+        </div>
+
+        <!-- Region Picker -->
+        <div class="mb-3">
+            <select class="wx-select w-full" value="@_selectedSpotId" @onchange="OnSpotChanged">
+                @foreach (var spot in MarineWeatherService.Spots)
+                {
+                    <option value="@spot.Id">@spot.RegionFlag @(IsTr ? spot.NameTr : spot.NameEn)</option>
+                }
+            </select>
+        </div>
+
+        @if (_loading)
+        {
+            <div class="wx-loading-box pa-4 text-center rounded-xl">
+                <div style="font-size: 1.6rem;">📡</div>
+                <MudText Typo="Typo.caption" Class="fw-bold text-navy d-block mt-1">
+                    @(IsTr ? "Deniz hava ve dalga verisi alınıyor..." : "Fetching live marine wind & wave data...")
+                </MudText>
+            </div>
+        }
+        else if (_report != null && _report.IsSuccess)
+        {
+            var adv = MarineWeatherService.EvaluateSailingAdvisory(_report);
+            var windMeta = MarineWeatherService.GetWindInfoForAngle(_report.WindDirectionDeg);
+
+            <!-- Go / Caution / Danger Banner -->
+            <div class="wx-advisory @adv.Level pa-3 rounded-xl mb-3">
+                <div class="fw-bold" style="font-size: 0.88rem;">@(IsTr ? adv.TitleTr : adv.TitleEn)</div>
+                <div style="font-size: 0.76rem; line-height: 1.45; margin-top: 2px;">@(IsTr ? adv.AdviceTr : adv.AdviceEn)</div>
+            </div>
+
+            <!-- 6-Metric Marine Telemetry Grid -->
+            <div class="wx-metrics-grid mb-3">
+                <div class="wx-metric-box highlight">
+                    <span class="wx-m-lbl">💨 @(IsTr ? "Rüzgar" : "Wind")</span>
+                    <span class="wx-m-val">@($"{_report.WindKnots:0.0} Kn")</span>
+                    <span class="wx-m-sub">
+                        <span class="wind-dir-arrow" style="@($"transform: rotate({(_report.WindDirectionDeg + 180) % 360}deg);")">↑</span>
+                        @(IsTr ? windMeta.NameTr : windMeta.NameEn) (@(_report.WindDirectionDeg)°)
+                    </span>
+                </div>
+                <div class="wx-metric-box">
+                    <span class="wx-m-lbl">💥 @(IsTr ? "Sağanak (Gust)" : "Wind Gusts")</span>
+                    <span class="wx-m-val">@($"{_report.GustKnots:0.0} Kn")</span>
+                    <span class="wx-m-sub">Beaufort @_report.BeaufortForce</span>
+                </div>
+                <div class="wx-metric-box">
+                    <span class="wx-m-lbl">🌊 @(IsTr ? "Dalga" : "Wave Height")</span>
+                    <span class="wx-m-val">@(_report.HasMarineData ? $"{_report.WaveHeightMeters:0.0} m" : "—")</span>
+                    <span class="wx-m-sub">@(_report.HasMarineData ? (IsTr ? $"Periyot: {_report.WavePeriodSec:0.0} sn" : $"Period: {_report.WavePeriodSec:0.0}s") : (IsTr ? "Kıyı içi" : "Sheltered"))</span>
+                </div>
+                <div class="wx-metric-box">
+                    <span class="wx-m-lbl">🌡️ @(IsTr ? "Hava / Deniz" : "Air / Sea")</span>
+                    <span class="wx-m-val">@($"{_report.AirTempC:0}°C")</span>
+                    <span class="wx-m-sub">@(_report.SeaTempC.HasValue ? (IsTr ? $"Su: {_report.SeaTempC:0.0}°C" : $"Sea: {_report.SeaTempC:0.0}°C") : $"Nem: %{_report.HumidityPercent}")</span>
+                </div>
+                <div class="wx-metric-box">
+                    <span class="wx-m-lbl">🧭 @(IsTr ? "Basınç" : "Pressure")</span>
+                    <span class="wx-m-val">@($"{_report.PressureHpa:0} hPa")</span>
+                    <span class="wx-m-sub">
+                        @(_report.PressureHpa < 1008
+                            ? (IsTr ? "Alçak (Rüzgarlı)" : "Low (Unsettled)")
+                            : _report.PressureHpa > 1018
+                                ? (IsTr ? "Yüksek (Açık)" : "High (Fair)")
+                                : (IsTr ? "Normal" : "Steady"))
+                    </span>
+                </div>
+                <div class="wx-metric-box">
+                    <span class="wx-m-lbl">🚩 @(IsTr ? "Durum" : "Scale")</span>
+                    <span class="wx-m-val">Bft @_report.BeaufortForce</span>
+                    <span class="wx-m-sub">@(IsTr ? MarineWeatherService.BeaufortScale[Math.Min(10, _report.BeaufortForce)].NameTr : MarineWeatherService.BeaufortScale[Math.Min(10, _report.BeaufortForce)].NameEn)</span>
+                </div>
+            </div>
+
+            <!-- Next 6 Hours Wind Strip -->
+            @if (_report.NextHours.Count > 0)
+            {
+                <div class="wx-hourly-strip">
+                    @foreach (var h in _report.NextHours)
+                    {
+                        <div class="wx-hr-chip">
+                            <span class="hr-time">@h.HourLabel</span>
+                            <span class="hr-arrow" style="@($"transform: rotate({(h.DirectionDeg + 180) % 360}deg);")">↑</span>
+                            <span class="hr-spd">@($"{h.WindKnots:0}")</span>
+                            <span class="hr-gst">@($"/{h.GustKnots:0}Kn")</span>
+                        </div>
+                    }
+                </div>
+            }
+            <div class="text-secondary mt-2" style="font-size: 0.68rem;">
+                📡 Open-Meteo Marine • @(IsTr ? $"Güncellendi: {_report.FetchedAt:HH:mm} (Konum verisi paylaşılmaz)" : $"Updated: {_report.FetchedAt:HH:mm} (No GPS shared)")
+            </div>
+        }
+        else
+        {
+            <div class="wx-offline-box pa-3 rounded-xl">
+                <div class="fw-bold text-navy" style="font-size: 0.84rem;">
+                    📵 @(IsTr ? "Çevrimdışı Mod — Canlı veri için internet gerekir" : "Offline Mode — Internet needed for live forecast")
+                </div>
+                <div class="text-secondary mt-1" style="font-size: 0.75rem;">
+                    @(IsTr
+                        ? "Sorun değil Kaptan! Aşağıdaki 8 Yönlü Rüzgar Gülü, İnteraktif Beaufort Ölçeği ve Bulut/Barometre Fırtına Rehberi %100 çevrimdışı çalışır."
+                        : "No worries Captain! The 8-Point Wind Rose, Interactive Beaufort Scale & Storm Cloud Guide below work 100% offline.")
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- SECTION 2: INTERACTIVE 8-POINT TURKISH/MED WIND ROSE (100% OFFLINE) -->
+    <div class="wx-card bg-white rounded-2xl pa-4 shadow-sm mb-4">
+        <div class="d-flex justify-space-between align-center mb-2">
+            <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">
+                🧭 @(IsTr ? "Denizci Rüzgar Gülü (Ege & Akdeniz)" : "Mediterranean Wind Rose")
+            </MudText>
+            <span class="wx-pill">@_selectedWind.SectorLabel</span>
+        </div>
+        <MudText Typo="Typo.caption" Class="text-secondary d-block mb-3">
+            @(IsTr ? "Bir rüzgara dokun; karakterini, dalga etkisini ve hangi koyun korunaklı olduğunu öğren!" : "Tap any wind direction to learn its character, sea effect, and sheltered anchorage!")
+        </MudText>
+
+        <!-- Interactive SVG Wind Compass -->
+        <div class="d-flex justify-center mb-3">
+            <svg viewBox="0 0 240 240" width="210" height="210" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="120" cy="120" r="102" fill="#f0f9ff" stroke="#bae6fd" stroke-width="3" />
+                <circle cx="120" cy="120" r="68" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" stroke-dasharray="4 4" />
+                <!-- Compass Crosshairs -->
+                <line x1="120" y1="24" x2="120" y2="216" stroke="#cbd5e1" stroke-width="1.2" />
+                <line x1="24" y1="120" x2="216" y2="120" stroke="#cbd5e1" stroke-width="1.2" />
+                <line x1="52" y1="52" x2="188" y2="188" stroke="#e2e8f0" stroke-width="1" />
+                <line x1="188" y1="52" x2="52" y2="188" stroke="#e2e8f0" stroke-width="1" />
+
+                <!-- Rotating Wind Direction Arrow (Points FROM the wind direction toward center) -->
+                <g transform="rotate(@_selectedWind.AngleDeg 120 120)">
+                    <line x1="120" y1="42" x2="120" y2="115" stroke="@_selectedWind.ColorHex" stroke-width="5" stroke-linecap="round" />
+                    <polygon points="120,126 111,106 129,106" fill="@_selectedWind.ColorHex" />
+                    <circle cx="120" cy="42" r="6" fill="@_selectedWind.ColorHex" stroke="#ffffff" stroke-width="2" />
+                </g>
+
+                <!-- Center Boat -->
+                <circle cx="120" cy="120" r="15" fill="#0f172a" />
+                <text x="120" y="125" text-anchor="middle" font-size="14">⛵</text>
+
+                <!-- 8 Direction Labels -->
+                <text x="120" y="16" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0369a1">N • @(IsTr ? "Yıldız" : "N")</text>
+                <text x="206" y="48" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0369a1">@(IsTr ? "Poyraz" : "NE")</text>
+                <text x="228" y="124" text-anchor="middle" font-size="10" font-weight="800" fill="#0d9488">E</text>
+                <text x="204" y="200" text-anchor="middle" font-size="9.5" font-weight="800" fill="#d97706">@(IsTr ? "Keşiş." : "SE")</text>
+                <text x="120" y="233" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ea580c">S • @(IsTr ? "Kıble" : "S")</text>
+                <text x="36" y="200" text-anchor="middle" font-size="9.5" font-weight="800" fill="#dc2626">@(IsTr ? "Lodos" : "SW")</text>
+                <text x="12" y="124" text-anchor="middle" font-size="10" font-weight="800" fill="#7c3aed">W</text>
+                <text x="36" y="48" text-anchor="middle" font-size="9.5" font-weight="800" fill="#2563eb">@(IsTr ? "Meltem" : "NW")</text>
+            </svg>
+        </div>
+
+        <!-- 8 Quick Wind Direction Buttons -->
+        <div class="wind-chip-grid mb-3">
+            @foreach (var w in MarineWeatherService.WindRose)
+            {
+                bool active = w.Id == _selectedWind.Id;
+                <button class="wind-rose-btn @(active ? "active" : "")"
+                        style="@(active ? $"border-color:{w.ColorHex}; background:{w.ColorHex}; color:#fff;" : "")"
+                        @onclick="() => SelectWind(w)">
+                    @(IsTr ? w.NameTr.Split(' ')[0] : w.SectorLabel.Split(' ')[0])
+                </button>
+            }
+        </div>
+
+        <!-- Selected Wind Detail Box -->
+        <div class="wind-detail-box pa-3 rounded-xl" style="border-left: 4px solid @_selectedWind.ColorHex;">
+            <div class="fw-bold text-navy mb-1" style="font-size: 0.92rem;">
+                💨 @(IsTr ? _selectedWind.NameTr : _selectedWind.NameEn) (@_selectedWind.SectorLabel)
+            </div>
+            <div class="wx-detail-line"><b>@(IsTr ? "Karakter:" : "Character:")</b> @(IsTr ? _selectedWind.CharacterTr : _selectedWind.CharacterEn)</div>
+            <div class="wx-detail-line"><b>🌊 @(IsTr ? "Deniz Etkisi:" : "Sea Effect:")</b> @(IsTr ? _selectedWind.SeaEffectTr : _selectedWind.SeaEffectEn)</div>
+            <div class="wx-detail-line"><b>⚓ @(IsTr ? "Sığınma İpucu:" : "Shelter Tip:")</b> @(IsTr ? _selectedWind.ShelterTipTr : _selectedWind.ShelterTipEn)</div>
+        </div>
+    </div>
+
+    <!-- SECTION 3: INTERACTIVE BEAUFORT & SAIL SELECTION SLIDER (100% OFFLINE) -->
+    <div class="wx-card bg-white rounded-2xl pa-4 shadow-sm mb-4">
+        <div class="d-flex justify-space-between align-center mb-2">
+            <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">
+                📊 @(IsTr ? "İnteraktif Beaufort & Yelken Rehberi" : "Interactive Beaufort & Sail Guide")
+            </MudText>
+            <span class="bft-badge" style="background: @ActiveBeaufort.SeverityColor;">Bft @_beaufortIndex</span>
+        </div>
+
+        <!-- Dynamic Wave Visualization SVG -->
+        <div class="bft-wave-svg rounded-xl mb-3 overflow-hidden">
+            <svg viewBox="0 0 360 105" width="100%" height="105" xmlns="http://www.w3.org/2000/svg">
+                <rect width="360" height="52" fill="@(_beaufortIndex >= 7 ? "#334155" : (_beaufortIndex >= 5 ? "#64748b" : "#bae6fd"))" />
+                <rect y="52" width="360" height="53" fill="#0284c7" />
+                <!-- Dynamic wave crests proportional to Beaufort force -->
+                <path d="@BeaufortWavePath" fill="#0369a1" stroke="#ffffff" stroke-width="@(_beaufortIndex >= 4 ? "2.6" : "1.4")" />
+                <rect x="10" y="10" width="140" height="24" rx="8" fill="rgba(15,23,42,0.75)" />
+                <text x="80" y="26" text-anchor="middle" fill="#fde047" font-size="11.5" font-weight="800">
+                    💨 @ActiveBeaufort.KnotsRange • 🌊 @ActiveBeaufort.WaveMeters
+                </text>
+            </svg>
+        </div>
+
+        <input type="range" min="0" max="10" step="1" class="tk-slider w-full mb-3" @bind="_beaufortIndex" @bind:event="oninput" />
+
+        <div class="bft-info-box pa-3 rounded-xl">
+            <div class="fw-bold text-navy mb-1" style="font-size: 0.92rem;">
+                Bft @ActiveBeaufort.Force — @(IsTr ? ActiveBeaufort.NameTr : ActiveBeaufort.NameEn)
+            </div>
+            <div class="wx-detail-line"><b>👀 @(IsTr ? "Denizin Görünümü:" : "Sea Appearance:")</b> @(IsTr ? ActiveBeaufort.SeaLookTr : ActiveBeaufort.SeaLookEn)</div>
+            <div class="wx-detail-line mt-1" style="color: @ActiveBeaufort.SeverityColor;">
+                <b>⛵ @(IsTr ? "Yelken Tavsiyesi:" : "Sail Advice:")</b> @(IsTr ? ActiveBeaufort.SailAdviceTr : ActiveBeaufort.SailAdviceEn)
+            </div>
+        </div>
+    </div>
+
+    <!-- SECTION 4: STORM CLOUDS & BAROMETER SIGNS (100% OFFLINE) -->
+    <div class="wx-card bg-white rounded-2xl pa-4 shadow-sm">
+        <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit mb-3">
+            ☁️ @(IsTr ? "Fırtına Habercisi Bulutlar & Barometre" : "Storm Warning Clouds & Barometer")
+        </MudText>
+        <div class="d-flex flex-column gap-2">
+            <div class="storm-sign-row">
+                <span class="sign-ico">⛈️</span>
+                <div>
+                    <div class="fw-bold text-navy" style="font-size: 0.84rem;">@(IsTr ? "Kümülonimbus (Örs Bulutu)" : "Cumulonimbus (Anvil Cloud)")</div>
+                    <div class="text-secondary" style="font-size: 0.74rem;">@(IsTr ? "Yukarı doğru kule gibi yükselen koyu bulut = 15–30 dk içinde ani sağanak (squall) ve şimşek! Hemen camadan vur!" : "Towering dark anvil cloud = sudden squall & lightning within 15–30 mins! Reef immediately!")</div>
+                </div>
+            </div>
+            <div class="storm-sign-row">
+                <span class="sign-ico">🌤️</span>
+                <div>
+                    <div class="fw-bold text-navy" style="font-size: 0.84rem;">@(IsTr ? "Sirüs (At Kuyruğu Bulutları)" : "Cirrus (Mare's Tails)")</div>
+                    <div class="text-secondary" style="font-size: 0.74rem;">@(IsTr ? "Gökyüzünde yüksek, ince tüy gibi bulutlar = 24–36 saat içinde yeni hava cephesi ve rüzgar artışı geliyor." : "High wispy feathery clouds = approaching warm front and stronger wind within 24–36 hours.")</div>
+                </div>
+            </div>
+            <div class="storm-sign-row danger">
+                <span class="sign-ico">📉</span>
+                <div>
+                    <div class="fw-bold text-navy" style="font-size: 0.84rem;">@(IsTr ? "Barometre Kuralı (4 hPa / 3 Saat)" : "Barometer Rule (4 hPa / 3 Hours)")</div>
+                    <div class="text-secondary" style="font-size: 0.74rem;">@(IsTr ? "Atmosfer basıncı 3 saatte 4 hPa'dan fazla düşerse sert rüzgar / Lodos cephesi kesinlikle yoldadır!" : "If pressure drops more than 4 hPa in 3 hours, strong gale/storm winds are definitely on the way!")</div>
+                </div>
+            </div>
+            <div class="storm-sign-row">
+                <span class="sign-ico">🌅</span>
+                <div>
+                    <div class="fw-bold text-navy" style="font-size: 0.84rem;">@(IsTr ? "Akşam Kızılı vs Sabah Kızılı" : "Red Sky at Night vs Morning")</div>
+                    <div class="text-secondary" style="font-size: 0.74rem;">@(IsTr ? "Akşam kızıl gün batımı genelde yarın iyi hava habercisidir; sabah kızıl gökyüzü ise batıdan gelen nem ve fırtınaya işarettir." : "Red sky at night = sailor's delight (fair weather); red sky in morning = sailor take warning (approaching system).")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .weather-panel-wrap { font-family: 'Outfit', sans-serif; }
+    .wx-card { border: 2px solid #e2e8f0; }
+    .wx-refresh-btn {
+        border: 2px solid #bae6fd;
+        background: #f0f9ff;
+        border-radius: 12px;
+        width: 38px;
+        height: 38px;
+        font-size: 1.05rem;
+        cursor: pointer;
+    }
+    .wx-select {
+        border: 2px solid #cbd5e1;
+        border-radius: 12px;
+        padding: 9px 12px;
+        font-family: 'Outfit', sans-serif;
+        font-weight: 700;
+        font-size: 0.88rem;
+        color: #0f172a;
+        background: #f8fafc;
+        outline: none;
+    }
+    .wx-select:focus { border-color: #0ea5e9; }
+    .wx-loading-box { background: #f0f9ff; border: 1.5px dashed #38bdf8; }
+    .wx-advisory.safe { background: #dcfce7; color: #166534; border: 1.5px solid #86efac; }
+    .wx-advisory.caution { background: #fef3c7; color: #92400e; border: 1.5px solid #fcd34d; }
+    .wx-advisory.danger { background: #fee2e2; color: #991b1b; border: 1.5px solid #fca5a5; }
+
+    .wx-metrics-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+    }
+    .wx-metric-box {
+        background: #f8fafc;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 10px 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .wx-metric-box.highlight {
+        background: #f0f9ff;
+        border-color: #38bdf8;
+    }
+    .wx-m-lbl { font-size: 0.7rem; font-weight: 700; color: #64748b; }
+    .wx-m-val { font-size: 1.15rem; font-weight: 800; color: #0f172a; }
+    .wx-m-sub { font-size: 0.7rem; font-weight: 700; color: #0369a1; display: flex; align-items: center; gap: 4px; }
+    .wind-dir-arrow { display: inline-block; font-weight: 900; font-size: 0.85rem; }
+
+    .wx-hourly-strip {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 4px;
+    }
+    .wx-hr-chip {
+        background: #f1f5f9;
+        border-radius: 10px;
+        padding: 6px 2px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+    .hr-time { font-size: 0.65rem; font-weight: 700; color: #64748b; }
+    .hr-arrow { display: inline-block; font-size: 0.8rem; font-weight: 900; color: #0284c7; margin: 2px 0; }
+    .hr-spd { font-size: 0.78rem; font-weight: 800; color: #0f172a; line-height: 1; }
+    .hr-gst { font-size: 0.6rem; font-weight: 700; color: #64748b; }
+
+    .wx-offline-box { background: #fffbeb; border: 1.5px solid #fde68a; }
+    .wx-pill {
+        background: #e0f2fe;
+        color: #0369a1;
+        font-size: 0.72rem;
+        font-weight: 800;
+        padding: 3px 10px;
+        border-radius: 99px;
+    }
+    .wind-chip-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+    }
+    .wind-rose-btn {
+        border: 1.5px solid #cbd5e1;
+        background: #f8fafc;
+        color: #334155;
+        font-family: 'Outfit', sans-serif;
+        font-weight: 800;
+        font-size: 0.72rem;
+        padding: 7px 3px;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: all 0.14s ease;
+    }
+    .wind-detail-box {
+        background: #f8fafc;
+        border: 1.5px solid #e2e8f0;
+    }
+    .wx-detail-line { font-size: 0.78rem; color: #334155; line-height: 1.48; margin-bottom: 3px; }
+    .bft-badge {
+        color: #ffffff;
+        font-weight: 800;
+        font-size: 0.78rem;
+        padding: 3px 11px;
+        border-radius: 99px;
+    }
+    .bft-wave-svg { border: 2px solid #bae6fd; }
+    .bft-info-box { background: #f8fafc; border: 1.5px solid #e2e8f0; }
+
+    .storm-sign-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 10px;
+        border-radius: 14px;
+        background: #f8fafc;
+        border: 1.5px solid #e2e8f0;
+    }
+    .storm-sign-row.danger { background: #fff1f2; border-color: #fecdd3; }
+    .sign-ico { font-size: 1.45rem; flex-shrink: 0; line-height: 1.2; }
+    .w-full { width: 100%; }
+</style>
+
+@code {
+    private string _selectedSpotId = "gocek";
+    private bool _loading = true;
+    private LiveMarineReport? _report;
+    private WindRoseInfo _selectedWind = MarineWeatherService.WindRose[7]; // Default: Karayel / Meltem
+    private int _beaufortIndex = 3;
+
+    private bool IsTr => Loc.CurrentLanguage == "tr";
+    private BeaufortLevelInfo ActiveBeaufort => MarineWeatherService.BeaufortScale[Math.Clamp(_beaufortIndex, 0, 10)];
+
+    private string BeaufortWavePath
+    {
+        get
+        {
+            int amp = _beaufortIndex switch
+            {
+                0 => 1,
+                1 => 2,
+                2 => 4,
+                3 => 7,
+                4 => 11,
+                5 => 16,
+                6 => 21,
+                7 => 26,
+                8 => 31,
+                9 => 36,
+                _ => 40
+            };
+            int top = 56 - amp;
+            int bot = 56 + Math.Min(16, amp / 2);
+            return $"M 0,56 Q 30,{top} 60,56 T 120,56 T 180,56 T 240,56 T 300,56 T 360,56 L 360,105 L 0,105 Z";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Loc.OnChange += StateHasChanged;
+        await RefreshLiveWeather();
+    }
+
+    private async Task OnSpotChanged(ChangeEventArgs e)
+    {
+        _selectedSpotId = e.Value?.ToString() ?? "gocek";
+        await SoundFx.PlayClickAsync();
+        await RefreshLiveWeather();
+    }
+
+    private async Task RefreshLiveWeather()
+    {
+        _loading = true;
+        StateHasChanged();
+        var spot = MarineWeatherService.Spots.FirstOrDefault(s => s.Id == _selectedSpotId) ?? MarineWeatherService.Spots[0];
+        _report = await WeatherSvc.FetchLiveReportAsync(spot);
+        _loading = false;
+        StateHasChanged();
+    }
+
+    private async Task SelectWind(WindRoseInfo w)
+    {
+        await SoundFx.PlayClickAsync();
+        _selectedWind = w;
+    }
+
+    public void Dispose()
+    {
+        Loc.OnChange -= StateHasChanged;
+    }
+}

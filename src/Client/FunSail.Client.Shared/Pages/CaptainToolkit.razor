@@ -15,26 +15,33 @@
                     @(IsTr ? "Kaptan Alet Çantası" : "Captain's Onboard Toolkit")
                 </MudText>
                 <MudText Typo="Typo.caption" Style="opacity: 0.92;">
-                    @(IsTr ? "Gerçek teknede de çevrimdışı kullanabileceğin 3 pratik araç!" : "3 real-world offline tools built for actual time on the water!")
+                    @(IsTr ? "Deniz hava/dalga durumu, zincir hesabı, düdükler ve seyir defteri!" : "Marine weather/waves, anchor scope, COLREGs horns & logbook!")
                 </MudText>
             </div>
         </div>
     </div>
 
-    <!-- Tool Sub-Tabs -->
+    <!-- Tool Sub-Tabs (4 Tools) -->
     <div class="tool-tabs mb-4">
+        <button class="tool-tab @(_activeTool == "weather" ? "active" : "")" @onclick='() => SwitchTool("weather")'>
+            🌦️ @(IsTr ? "Hava" : "Weather")
+        </button>
         <button class="tool-tab @(_activeTool == "anchor" ? "active" : "")" @onclick='() => SwitchTool("anchor")'>
             ⚓ @(IsTr ? "Zincir" : "Anchor")
         </button>
         <button class="tool-tab @(_activeTool == "horns" ? "active" : "")" @onclick='() => SwitchTool("horns")'>
-            📯 @(IsTr ? "Düdükler" : "Horns")
+            📯 @(IsTr ? "Düdük" : "Horns")
         </button>
         <button class="tool-tab @(_activeTool == "logbook" ? "active" : "")" @onclick='() => SwitchTool("logbook")'>
-            📓 @(IsTr ? "Seyir Defteri" : "Logbook")
+            📓 @(IsTr ? "Defter" : "Log")
         </button>
     </div>
 
-    @if (_activeTool == "anchor")
+    @if (_activeTool == "weather")
+    {
+        <MarineWeatherPanel />
+    }
+    else if (_activeTool == "anchor")
     {
         <!-- TOOL 1: ANCHOR SCOPE CALCULATOR -->
         <div class="tool-card bg-white rounded-2xl pa-4 shadow-sm">
@@ -310,8 +317,8 @@
     }
     .tool-tabs {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 6px;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
         background: #f1f5f9;
         padding: 4px;
         border-radius: 14px;
@@ -319,14 +326,15 @@
     .tool-tab {
         border: none;
         background: transparent;
-        padding: 9px 4px;
+        padding: 9px 2px;
         border-radius: 11px;
         font-family: 'Outfit', sans-serif;
         font-weight: 800;
-        font-size: 0.8rem;
+        font-size: 0.74rem;
         color: #64748b;
         cursor: pointer;
         transition: all 0.16s ease;
+        white-space: nowrap;
     }
     .tool-tab.active {
         background: #ffffff;
@@ -520,7 +528,7 @@
 </style>
 
 @code {
-    private string _activeTool = "anchor";
+    private string _activeTool = "weather";
     private double _depthMeters = 7;
     private double _bowHeight = 1.5;
     private int _scopeRatio = 5;

@@ -27,6 +27,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<LocalizationService>();
 		builder.Services.AddSingleton<MarinaService>();
 		builder.Services.AddSingleton<GalleyService>();
+		builder.Services.AddSingleton<MarineWeatherService>();
 		builder.Services.AddScoped<SoundFxService>();
 
 #if DEBUG
