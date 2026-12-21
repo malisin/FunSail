@@ -4,7 +4,7 @@
 @inject SoundFxService SoundFx
 
 <div class="explore-hub-container">
-    <!-- Segmented Switcher between Marinas & Galley -->
+    <!-- Segmented Switcher between Marinas, Galley & Captain's Toolkit -->
     <div class="px-4 pt-3 pb-1">
         <div class="explore-segmented-bar">
             <button class="seg-btn @(_tab == "marinas" ? "active" : "")" @onclick='() => SwitchTab("marinas")'>
@@ -13,6 +13,9 @@
             <button class="seg-btn @(_tab == "galley" ? "active" : "")" @onclick='() => SwitchTab("galley")'>
                 🍳 @Loc["nav_galley"]
             </button>
+            <button class="seg-btn @(_tab == "toolkit" ? "active" : "")" @onclick='() => SwitchTab("toolkit")'>
+                🧰 @(Loc.CurrentLanguage == "tr" ? "Aletler" : "Toolkit")
+            </button>
         </div>
     </div>
 
@@ -20,9 +23,13 @@
     {
         <Marinas />
     }
-    else
+    else if (_tab == "galley")
     {
         <Galley />
+    }
+    else
+    {
+        <CaptainToolkit />
     }
 </div>
 
@@ -34,8 +41,8 @@
     }
     .explore-segmented-bar {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 6px;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px;
         background: #e0f2fe;
         padding: 5px;
         border-radius: 16px;
@@ -47,11 +54,12 @@
         color: #0369a1;
         font-family: 'Outfit', sans-serif;
         font-weight: 700;
-        font-size: 0.9rem;
-        padding: 10px 12px;
+        font-size: 0.82rem;
+        padding: 9px 6px;
         border-radius: 12px;
         cursor: pointer;
         transition: all 0.2s ease;
+        white-space: nowrap;
     }
     .seg-btn.active {
         background: #ffffff;

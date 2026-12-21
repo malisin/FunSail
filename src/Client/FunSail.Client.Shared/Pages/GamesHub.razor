@@ -25,7 +25,7 @@
         </div>
 
         <!-- Featured Captain's Exam & Certificate Card -->
-        <div class="exam-featured-card rounded-2xl pa-4 mb-4 shadow-sm pointer" @onclick="GoToExam">
+        <div class="exam-featured-card rounded-2xl pa-4 mb-3 shadow-sm pointer" @onclick="GoToExam">
             <div class="d-flex align-center gap-3">
                 <div class="exam-icon-circle">🎓</div>
                 <div class="flex-grow-1">
@@ -41,6 +41,44 @@
                         @(IsTr ? "15 karma soruyla kendini test et, %80+ al ve ismine özel Dijital Kaptanlık Belgesi kazan!" : "Test yourself with 15 mixed questions, score 80%+ & unlock your Captain Certificate!")
                     </MudText>
                 </div>
+            </div>
+        </div>
+
+        <!-- Featured Emergency Sea Drills Card (MOB / Squall / Engine Failure) -->
+        <div class="rounded-2xl pa-4 mb-3 shadow-sm pointer"
+             style="background: linear-gradient(135deg, #be123c 0%, #9f1239 100%); border: 2px solid #fda4af;"
+             @onclick='() => Navigation.NavigateTo("/drills")'>
+            <div class="d-flex align-center gap-3">
+                <div class="exam-icon-circle">🆘</div>
+                <div class="flex-grow-1">
+                    <div class="d-flex align-center justify-space-between">
+                        <MudText Typo="Typo.subtitle1" Class="fw-bold text-white font-outfit">
+                            @(IsTr ? "Denizde Acil Durum Tatbikatları" : "Emergency Sea Drills")
+                        </MudText>
+                        <span class="exam-status-chip">
+                            @StateStore.CompletedEmergencyDrills.Count/3
+                        </span>
+                    </div>
+                    <MudText Typo="Typo.caption" Style="color: #ffe4e6;" Class="d-block mt-1">
+                        @(IsTr ? "Denize Adam Düştü (MOB), 28 Kn Fırtına Camadanı ve Motor Arızası senaryolarını zamanla yarışarak çöz! (+40 XP)" : "Beat timed MOB, 28 Kn Squall Reefing & Engine Failure scenarios! (+40 XP)")
+                    </MudText>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Simulator Special Modes: Regatta & Night Sail -->
+        <div class="d-flex gap-2 mb-4">
+            <div class="flex-grow-1 rounded-2xl pa-3 shadow-sm pointer text-white"
+                 style="background: linear-gradient(135deg, #d97706 0%, #b45309 100%);"
+                 @onclick='() => Navigation.NavigateTo("/simulator/8")'>
+                <div class="fw-bold font-outfit" style="font-size: 0.9rem;">🏁 @(IsTr ? "Regatta Yarışı" : "Regatta Race")</div>
+                <div style="font-size: 0.72rem; opacity: 0.92;">@(IsTr ? "3 şamandıra + rüzgar dönüşü!" : "3 buoys + live wind shifts!")</div>
+            </div>
+            <div class="flex-grow-1 rounded-2xl pa-3 shadow-sm pointer text-white"
+                 style="background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);"
+                 @onclick='() => Navigation.NavigateTo("/simulator/9")'>
+                <div class="fw-bold font-outfit" style="font-size: 0.9rem;">🌙 @(IsTr ? "Gece Seyri" : "Night Sail")</div>
+                <div style="font-size: 0.72rem; opacity: 0.92;">@(IsTr ? "Fenerleri oku, limana gir!" : "Read ship lights in the dark!")</div>
             </div>
         </div>
 

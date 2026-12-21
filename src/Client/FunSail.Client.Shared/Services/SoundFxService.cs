@@ -44,6 +44,19 @@ namespace FunSail.Client.Shared.Services
             await SafeInvokeAsync("funSailFx.playSplash");
         }
 
+        public async Task PlayHornPatternAsync(string pattern)
+        {
+            if (!_stateStore.SoundEnabled || string.IsNullOrWhiteSpace(pattern)) return;
+            try
+            {
+                await _js.InvokeVoidAsync("funSailFx.playHorn", pattern);
+            }
+            catch
+            {
+                // Ignore JS interop errors during prerendering or unsupported hosts
+            }
+        }
+
         private async Task SafeInvokeAsync(string identifier)
         {
             try

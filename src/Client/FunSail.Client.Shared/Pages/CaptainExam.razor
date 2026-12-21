@@ -5,6 +5,7 @@
 @inject SoundFxService SoundFx
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
+@inject IJSRuntime JSRuntime
 
 <ConfettiBurst Active="@(_phase == ExamPhase.Result && _passed)" />
 
@@ -104,8 +105,8 @@
         @if (_passed)
         {
             <!-- Custom SVG Personalized Captain Certificate -->
-            <div class="certificate-wrapper rounded-2xl overflow-hidden shadow-md mb-4">
-                <svg viewBox="0 0 420 295" width="100%" height="auto" style="display:block;">
+            <div class="certificate-wrapper rounded-2xl overflow-hidden shadow-md mb-3">
+                <svg id="captain-cert-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 295" width="100%" height="auto" style="display:block;">
                     <defs>
                         <linearGradient id="certBg" x1="0" y1="0" x2="1" y2="1">
                             <stop offset="0%" stop-color="#fffbeb" />
@@ -155,6 +156,10 @@
                     <text x="338" y="264" text-anchor="middle" font-size="8.5" fill="#64748b">@(IsTr ? "Tarih" : "Date")</text>
                 </svg>
             </div>
+
+            <button class="fun-btn fun-btn-warning w-full mb-4" style="padding: 11px;" @onclick="ShareCertificatePng">
+                📸 @(IsTr ? "Sertifikayı Görsel (PNG) Olarak Paylaş / İndir" : "Share / Save Certificate Image (PNG)")
+            </button>
         }
         else
         {
@@ -429,6 +434,28 @@
         _certDateText = (StateStore.CaptainExamPassedDate ?? DateTime.Today).ToString("dd.MM.yyyy");
         _missedItems.Clear();
         _phase = ExamPhase.Result;
+    }
+
+    private async Task ShareCertificatePng()
+    {
+        await SoundFx.PlayClickAsync();
+        try
+        {
+            var title = IsTr ? "FunSail Kaptanlık Sertifikam ⛵" : "My FunSail Captain Certificate ⛵";
+            var res = await JSRuntime.InvokeAsync<string>("funSailFx.shareOrDownloadSvgPng", "captain-cert-svg", "FunSail-Captain-Certificate.png", title);
+            if (res == "shared")
+            {
+                Snackbar.Add(IsTr ? "Sertifikan başarıyla paylaşıldı! 🎉" : "Certificate shared! 🎉", Severity.Success);
+            }
+            else if (res == "downloaded")
+            {
+                Snackbar.Add(IsTr ? "Sertifikan PNG görseli olarak indirildi! 📸" : "Certificate saved as PNG image! 📸", Severity.Success);
+            }
+        }
+        catch
+        {
+            Snackbar.Add(IsTr ? "Sertifikan hazır! Ekran görüntüsü alarak da paylaşabilirsin." : "Certificate ready! You can also screenshot to share.", Severity.Info);
+        }
     }
 
     private string FormatTime(int sec) => $"{sec / 60:00}:{sec % 60:00}";

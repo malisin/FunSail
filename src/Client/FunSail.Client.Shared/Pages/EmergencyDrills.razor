@@ -1,0 +1,563 @@
+@page "/drills"
+@layout MainLayout
+@implements IDisposable
+@inject UserStateStore StateStore
+@inject SoundFxService SoundFx
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<ConfettiBurst Active="@_showConfetti" />
+
+<div class="drills-container px-4 py-4 pb-20">
+    <!-- Top Header -->
+    <div class="d-flex align-center justify-space-between mb-4">
+        <button class="back-pill-btn" @onclick="GoBack">
+            ← @(IsTr ? (_activeDrill == null ? "Oyunlara Dön" : "Tatbikatlar") : (_activeDrill == null ? "Games" : "Drills"))
+        </button>
+        <span class="drills-count-chip">
+            🆘 @StateStore.CompletedEmergencyDrills.Count/3 @(IsTr ? "Tamamlandı" : "Cleared")
+        </span>
+    </div>
+
+    @if (_activeDrill == null)
+    {
+        <!-- Emergency Drills Hub -->
+        <div class="drills-hero rounded-2xl pa-5 text-white mb-4 shadow-md">
+            <div class="d-flex align-center gap-3">
+                <SaltyMascot Mood="excited" SizePx="70" />
+                <div>
+                    <span class="alert-badge">MAYDAY • PAN-PAN</span>
+                    <MudText Typo="Typo.h5" Class="fw-bold font-outfit mt-1">
+                        @(IsTr ? "Denizde Acil Durumlar" : "Emergency Sea Drills")
+                    </MudText>
+                    <MudText Typo="Typo.caption" Style="opacity: 0.92;">
+                        @(IsTr ? "Gerçek denizcilik sınavlarının en kritik 3 acil durumunu saniyeler içinde yönet!" : "Master the 3 most critical real-world emergency maneuvers under time pressure!")
+                    </MudText>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-column gap-3">
+            @foreach (var drill in GetDrills())
+            {
+                bool done = StateStore.CompletedEmergencyDrills.Contains(drill.Id);
+                <div class="drill-card @(done ? "done" : "") pa-4 rounded-2xl shadow-sm" @onclick="() => StartDrill(drill)">
+                    <div class="d-flex align-center gap-3">
+                        <div class="drill-icon-box" style="background: @drill.BadgeBg;">@drill.Emoji</div>
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-space-between align-center">
+                                <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">@drill.Title</MudText>
+                                <span class="drill-status @(done ? "done" : "")">
+                                    @(done ? "✅ OK" : "+40 XP")
+                                </span>
+                            </div>
+                            <MudText Typo="Typo.caption" Class="text-secondary d-block mt-1">@drill.Subtitle</MudText>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else if (_drillCompleted)
+    {
+        <!-- Victory Screen -->
+        <div class="drill-victory-card bg-white rounded-2xl pa-6 text-center shadow-md">
+            <div class="d-flex justify-center mb-3">
+                <SaltyMascot Mood="cool" SizePx="96" />
+            </div>
+            <span class="victory-pill">🏆 @(IsTr ? "ACİL DURUM KONTROL ALTINDA!" : "EMERGENCY UNDER CONTROL!")</span>
+            <MudText Typo="Typo.h5" Class="fw-bold text-navy font-outfit mt-2 mb-2">@_activeDrill.Title</MudText>
+            <MudText Typo="Typo.body2" Class="text-secondary mb-4">
+                @(IsTr
+                    ? $"Harika soğukkanlılık Kaptan! Tüm adımları {_mistakes} hatayla tamamladın ve +40 Düğüm XP kazandın!"
+                    : $"Ice-cold composure, Captain! You cleared all steps with {_mistakes} mistake(s) and earned +40 Knots XP!")
+            </MudText>
+
+            <div class="d-flex flex-column gap-2">
+                <button class="fun-btn fun-btn-primary w-full" @onclick="ReturnToDrillList">
+                    🆘 @(IsTr ? "Diğer Acil Tatbikatlara Geç" : "Next Emergency Drill")
+                </button>
+                <button class="fun-btn fun-btn-light w-full" @onclick="() => StartDrill(_activeDrill)">
+                    🔄 @(IsTr ? "Tekrar Pratik Yap" : "Practice Again")
+                </button>
+            </div>
+        </div>
+    }
+    else
+    {
+        var step = _activeDrill.Steps[_stepIndex];
+        <!-- Active Drill Gameplay -->
+        <div class="active-drill-card bg-white rounded-2xl pa-4 shadow-md">
+            <div class="d-flex justify-space-between align-center mb-2">
+                <span class="step-badge">@(IsTr ? $"ADIM {_stepIndex + 1} / {_activeDrill.Steps.Count}" : $"STEP {_stepIndex + 1} / {_activeDrill.Steps.Count}")</span>
+                <span class="timer-pill @(_secondsLeft <= 6 ? "urgent" : "")">⏱️ @_secondsLeft s</span>
+            </div>
+
+            <!-- Live Animated SVG Emergency Scene -->
+            <div class="drill-scene-box rounded-xl mb-3 overflow-hidden">
+                <svg viewBox="0 0 360 155" width="100%" height="155" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="stormSky" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="@(_activeDrill.Id == "squall" ? "#334155" : "#0ea5e9")" />
+                            <stop offset="100%" stop-color="@(_activeDrill.Id == "squall" ? "#64748b" : "#7dd3fc")" />
+                        </linearGradient>
+                    </defs>
+                    <rect x="0" y="0" width="360" height="62" fill="url(#stormSky)" />
+                    <rect x="0" y="62" width="360" height="93" fill="@(_activeDrill.Id == "squall" ? "#0c4a6e" : "#0284c7")" />
+                    <path d="M 0,88 Q 45,80 90,88 T 180,88 T 270,88 T 360,88" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="2.5" />
+                    <path d="M 0,122 Q 45,114 90,122 T 180,122 T 270,122 T 360,122" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2.5" />
+
+                    @if (_activeDrill.Id == "mob")
+                    {
+                        <!-- Person in water + lifebuoy thrown after step 0 -->
+                        <g transform="translate(88, 108)">
+                            <circle cx="0" cy="0" r="10" fill="#fb923c" stroke="#ffffff" stroke-width="2" />
+                            <text x="0" y="4" text-anchor="middle" font-size="11">🙋</text>
+                            @if (_stepIndex >= 1)
+                            {
+                                <circle cx="18" cy="4" r="9" fill="none" stroke="#ef4444" stroke-width="4" />
+                                <circle cx="18" cy="4" r="9" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="4 4" />
+                            }
+                        </g>
+                        <!-- Boat returning as steps advance -->
+                        <g transform="translate(@(255 - _stepIndex * 38), 72)">
+                            <path d="M 0,24 L 68,24 L 58,35 L 10,35 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2" />
+                            <line x1="34" y1="24" x2="34" y2="0" stroke="#0f172a" stroke-width="2.5" />
+                            <path d="M 34,2 L 58,21 L 34,21 Z" fill="#fef08a" stroke="#b45309" stroke-width="1.3" />
+                        </g>
+                    }
+                    else if (_activeDrill.Id == "squall")
+                    {
+                        <!-- Storm clouds + lightning -->
+                        <g>
+                            <ellipse cx="95" cy="24" rx="44" ry="16" fill="#1e293b" />
+                            <ellipse cx="255" cy="22" rx="52" ry="18" fill="#1e293b" />
+                            <path d="M 245,35 L 236,52 L 246,52 L 238,68" fill="none" stroke="#fde047" stroke-width="2.6" />
+                            <text x="30" y="48" fill="#fde047" font-size="12" font-weight="800">💨 28 Kn!</text>
+                        </g>
+                        <!-- Boat reefing sail progressively smaller with steps -->
+                        <g transform="translate(142, @(62)) rotate(@(_stepIndex >= 2 ? 4 : 18) 38 30)">
+                            <path d="M 0,32 L 76,32 L 66,43 L 10,43 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2" />
+                            <line x1="38" y1="32" x2="38" y2="2" stroke="#0f172a" stroke-width="2.5" />
+                            <path d="M 38,@(6 + _stepIndex * 6) L 66,29 L 38,29 Z" fill="#f8fafc" stroke="#0284c7" stroke-width="1.5" />
+                        </g>
+                    }
+                    else
+                    {
+                        <!-- Engine fail: sailing into sheltered bay to drop anchor -->
+                        <g>
+                            <path d="M 0,58 Q 55,25 110,62 Z" fill="#15803d" />
+                            <text x="54" y="54" text-anchor="middle" fill="#dcfce7" font-size="10" font-weight="800">🏝️ @(IsTr ? "Koy" : "Bay")</text>
+                            <text x="275" y="40" fill="#fecdd3" font-size="11" font-weight="800">🔧 @(IsTr ? "Motor Kapalı" : "Engine Off")</text>
+                        </g>
+                        <g transform="translate(@(245 - _stepIndex * 36), 68)">
+                            <path d="M 0,26 L 68,26 L 58,36 L 10,36 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2" />
+                            <line x1="34" y1="26" x2="34" y2="2" stroke="#0f172a" stroke-width="2.5" />
+                            <path d="M 34,4 L 58,23 L 34,23 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.3" />
+                            @if (_stepIndex >= 3)
+                            {
+                                <line x1="8" y1="34" x2="4" y2="66" stroke="#fde047" stroke-width="2.5" stroke-dasharray="4 2" />
+                            }
+                        </g>
+                    }
+                </svg>
+            </div>
+
+            <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit mb-3" Style="line-height: 1.35;">
+                @step.Prompt
+            </MudText>
+
+            <div class="d-flex flex-column gap-2 mb-3">
+                @for (int i = 0; i < step.Options.Count; i++)
+                {
+                    var optIdx = i;
+                    var isCorrectOpt = optIdx == step.CorrectIndex;
+                    var css = "";
+                    if (_lastSelectedIndex == optIdx)
+                    {
+                        css = isCorrectOpt ? "correct" : "wrong";
+                    }
+                    <button class="drill-opt-btn @css" disabled="@_stepLocked" @onclick="() => AnswerStep(optIdx)">
+                        @step.Options[optIdx]
+                    </button>
+                }
+            </div>
+
+            @if (!string.IsNullOrEmpty(_feedbackText))
+            {
+                <div class="drill-feedback pa-3 rounded-xl @(_feedbackIsError ? "err" : "ok")">
+                    @_feedbackText
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<style>
+    .drills-container {
+        max-width: 440px;
+        margin: 0 auto;
+        font-family: 'Outfit', sans-serif;
+    }
+    .back-pill-btn {
+        border: 1.5px solid #cbd5e1;
+        background: #ffffff;
+        color: #0f172a;
+        font-family: 'Outfit', sans-serif;
+        font-weight: 800;
+        font-size: 0.8rem;
+        padding: 6px 14px;
+        border-radius: 99px;
+        cursor: pointer;
+    }
+    .drills-count-chip {
+        background: #fee2e2;
+        color: #b91c1c;
+        font-weight: 800;
+        font-size: 0.76rem;
+        padding: 4px 11px;
+        border-radius: 99px;
+    }
+    .drills-hero {
+        background: linear-gradient(135deg, #be123c 0%, #9f1239 100%);
+    }
+    .alert-badge {
+        background: rgba(255,255,255,0.22);
+        font-size: 0.68rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        padding: 2px 9px;
+        border-radius: 99px;
+    }
+    .drill-card {
+        background: #ffffff;
+        border: 2px solid #e2e8f0;
+        border-bottom: 4px solid #cbd5e1;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .drill-card.done {
+        border-color: #86efac;
+        border-bottom-color: #22c55e;
+        background: #f0fdf4;
+    }
+    .drill-card:active { transform: translateY(2px); }
+    .drill-icon-box {
+        width: 52px;
+        height: 52px;
+        border-radius: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.7rem;
+        flex-shrink: 0;
+    }
+    .drill-status {
+        background: #fef3c7;
+        color: #b45309;
+        font-size: 0.72rem;
+        font-weight: 800;
+        padding: 3px 9px;
+        border-radius: 99px;
+    }
+    .drill-status.done { background: #dcfce7; color: #166534; }
+
+    .active-drill-card, .drill-victory-card { border: 2px solid #e2e8f0; }
+    .step-badge {
+        background: #e0f2fe;
+        color: #0369a1;
+        font-size: 0.74rem;
+        font-weight: 800;
+        padding: 4px 10px;
+        border-radius: 99px;
+    }
+    .timer-pill {
+        background: #f1f5f9;
+        color: #0f172a;
+        font-weight: 800;
+        font-size: 0.82rem;
+        padding: 4px 11px;
+        border-radius: 99px;
+    }
+    .timer-pill.urgent {
+        background: #fee2e2;
+        color: #dc2626;
+    }
+    .drill-scene-box { border: 2px solid #bae6fd; }
+    .drill-opt-btn {
+        width: 100%;
+        text-align: left;
+        border: 2px solid #e2e8f0;
+        border-bottom: 4px solid #cbd5e1;
+        background: #f8fafc;
+        color: #0f172a;
+        font-family: 'Outfit', sans-serif;
+        font-weight: 700;
+        font-size: 0.86rem;
+        padding: 12px 14px;
+        border-radius: 14px;
+        cursor: pointer;
+        transition: all 0.14s ease;
+    }
+    .drill-opt-btn.correct {
+        border-color: #22c55e;
+        background: #dcfce7;
+        color: #166534;
+    }
+    .drill-opt-btn.wrong {
+        border-color: #f43f5e;
+        background: #ffe4e6;
+        color: #9f1239;
+    }
+    .drill-feedback {
+        font-size: 0.8rem;
+        font-weight: 700;
+        line-height: 1.45;
+    }
+    .drill-feedback.ok { background: #dcfce7; color: #166534; border: 1.5px solid #86efac; }
+    .drill-feedback.err { background: #fff1f2; color: #9f1239; border: 1.5px solid #fda4af; }
+    .victory-pill {
+        display: inline-block;
+        background: #dcfce7;
+        color: #166534;
+        font-weight: 800;
+        font-size: 0.76rem;
+        padding: 4px 12px;
+        border-radius: 99px;
+    }
+    .w-full { width: 100%; }
+</style>
+
+@code {
+    private DrillScenario? _activeDrill;
+    private int _stepIndex = 0;
+    private int _secondsLeft = 20;
+    private int _mistakes = 0;
+    private int _lastSelectedIndex = -1;
+    private bool _stepLocked = false;
+    private bool _drillCompleted = false;
+    private bool _showConfetti = false;
+    private string _feedbackText = "";
+    private bool _feedbackIsError = false;
+    private System.Threading.Timer? _timer;
+
+    private bool IsTr => Loc.CurrentLanguage == "tr";
+
+    protected override void OnInitialized()
+    {
+        Loc.OnChange += StateHasChanged;
+    }
+
+    private List<DrillScenario> GetDrills()
+    {
+        if (IsTr)
+        {
+            return new List<DrillScenario>
+            {
+                new("mob", "🛟", "#fee2e2", "MOB: Denize Adam Düştü!", "Mürettebattan biri suya düştü! 4 kritik adımı saniyeler içinde doğru sırayla uygula.", new()
+                {
+                    new("1. SANİYE: Mürettebattan biri denize düştü! İlk yapacağın hamle nedir?",
+                        new() { "Yüksek sesle 'DENİZE ADAM DÜŞTÜ!' bağır, can simidini at ve birini sürekli onu izlemekle görevlendir!", "Hemen motoru son gaz çalıştırıp geri vitesle yaklaş!", "Önce VHF telsizden uzun bir konuşma yap!" },
+                        0, "Harika! Göz teması ve can simidi ilk saniyede hayat kurtarır!"),
+                    new("2. HAMLE: GPS / Chartplotter'da MOB tuşuna bastın. Tekneyi nasıl döndürmelisin?",
+                        new() { "Hemen tramola/sekiz (Quick-Stop veya Figure-8) manevrasıyla rüzgaraltından geniş dönerek hızını kontrol et!", "Kavança atıp tam pupa son hız üzerine git!", "Yelkenleri tamamen söküp suya at!" },
+                        0, "Doğru! Kontrollü dönüşle kazazedeye rüzgaraltından ve yavaş yaklaşmalısın."),
+                    new("3. HAMLE: Kazazedeye 1 tekne boyu kala yelken/hız kontrolü nasıl olmalı?",
+                        new() { "Tekneyi rüzgara karşı (orsa) çevirip yelkenleri pırpırlatarak tekneyi neredeyse 0 Kn hızda durdur!", "5 Kn hızla yanından geçerken kolundan çek!", "Demir atıp tekneyi sabitle!" },
+                        0, "Mükemmel! Rüzgara dönerek durmak tekneyi kazazedenin üzerine sürüklemez."),
+                    new("4. HAMLE: Kazazedeyi hangi taraftan ve nasıl tekneye almalısın?",
+                        new() { "Motoru boşa alıp (pervane tehlikesi yok!), alçak olan rüzgaraltı bordadan veya yüzme merdiveninden güvenle al!", "Motor ileri vitesteyken kıç taraftan çek!", "Baş taraftan yüksek bordadan halatsız çek!" },
+                        0, "Tebrikler! Pervane güvenliği için motor mutlaka boşta/kapalı olmalıdır.")
+                }),
+                new("squall", "⛈️", "#e0f2fe", "Ani Fırtına (28 Kn) — Camadan Vur!", "Gökyüzü karardı, rüzgar 28 Knot'a çıktı! Tekne aşırı yatıyor — yelkeni küçült (Reefing).", new()
+                {
+                    new("1. HAMLE: Rüzgar aniden 28 Kn oldu ve tekne çok yatıyor! İlk tepkin nedir?",
+                        new() { "Ana yelken ıskotasını biraz boşla ve tekneyi kontrollü şekilde rüzgara yaklaştır (orsa)!", "Tüm ıskotaları sonuna kadar kas!", "Dümeni bırakıp kamaraya in!" },
+                        0, "Süper! Iskotayı boşlamak tekneyi anında doğrultur ve yükü alır."),
+                    new("2. HAMLE: Camadan vurmak (yelken alanını küçültmek) için sıradaki adım nedir?",
+                        new() { "Ana yelken mandarını (halyard) kontrollü indirip ön camadan halkasını kancaya tak!", "Cenova yelkenini daha da büyüt!", "Bumbayı serbest bırakıp başıboş sallansın!" },
+                        0, "Harika! Ön yakayı kancaya sabitleyerek yeni yelken alt sınırını belirledin."),
+                    new("3. HAMLE: Ön camadan takıldı, şimdi arka yakayı (camadan ipini) ne yapmalısın?",
+                        new() { "Arka camadan halatını (reefing line) vinçle iyice çekip bumbaya sabitle, sonra mandarı tekrar ger!", "Hiç çekme, gevşek kalsın!", "Motoru kapat ve bekle!" },
+                        0, "Mükemmel! Arka yaka düz ve gergin olunca yelken fırtınada tor yapmaz."),
+                    new("4. HAMLE: Yelken küçüldü, can yelekleri giyildi. Rotaya nasıl devam edersin?",
+                        new() { "Yelkeni yeni rüzgara göre nazikçe trimle, herkesin emniyet kemeri (harness) takılı olduğundan emin ol!", "Camadanı hemen geri aç!", "Pupa rüzgara dönüp kontrolsüz hızlan!" },
+                        0, "Usta işi! Fırtına artık senin kontrolünde Kaptan!")
+                }),
+                new("engine_fail", "🔧", "#fef3c7", "Motor Arızası — Yelkenle Demirle!", "Koya girerken dizel motor aniden stop etti! Sadece yelken gücüyle güvenle demirle.", new()
+                {
+                    new("1. HAMLE: Motor aniden stop etti ve koyun ağzındasın. İlk işin nedir?",
+                        new() { "Panik yapma! Dümeni sabit tut, su derinliğini kontrol et ve yelkenle yön hakimiyetini koru!", "Hemen çıpayı tam hızla giderken at!", "VHF Kanal 16'dan anında MAYDAY bağır!" },
+                        0, "Doğru! Hayati tehlike yoksa soğukkanlılık ve yön kontrolü ilk kuraldır."),
+                    new("2. HAMLE: Yelkenle demirleyeceğin koya hangi yönden yaklaşmalısın?",
+                        new() { "Rüzgarı tam pruvadan (karşıdan) alacak şekilde, sakin ve açık bir demirleme noktasını hedefle!", "Rüzgarı arkadan (pupa) alarak tam hızla kıyıya doğru gir!", "Diğer teknelerin tam ortasından geç!" },
+                        0, "Mükemmel! Rüzgara doğru yaklaşmak fren yapmanı sağlar."),
+                    new("3. HAMLE: Demir atma noktasına geldin. Hangi anda demiri bırakmalısın?",
+                        new() { "Tekne rüzgara karşı durup hafifçe geri kaymaya (0 Kn) başladığı anda demiri bırak!", "Tekne 5 Knot ileri giderken bırak!", "Yelkenler tamamen şişik ve hızlanırken bırak!" },
+                        0, "Tam isabet! Tekne durduğunda zincir kendi üstüne yığılmadan düzgün serilir."),
+                    new("4. HAMLE: Demir dibe indi. Zinciri nasıl oturtup tekneyi güvenceye alırsın?",
+                        new() { "Yelkenleri indir, rüzgarın tekneyi yavaşça geri itmesiyle 5:1 zincir sal ve kerteriz alarak tuttuğunu doğrula!", "Zinciri 1:1 kısa bırak!", "Yelkenleri gece boyunca açık bırak!" },
+                        0, "Şahane! Motorsuz, tamamen gerçek denizcilikle emniyetli demirledin!")
+                })
+            };
+        }
+
+        return new List<DrillScenario>
+        {
+            new("mob", "🛟", "#fee2e2", "MOB: Man Overboard!", "A crew member fell overboard! Execute all 4 life-saving steps in exact order.", new()
+            {
+                new("SECOND 1: Someone falls overboard! What is your immediate first action?",
+                    new() { "Shout 'MAN OVERBOARD!', throw the lifebuoy immediately, and assign one spotter to NEVER take eyes off them!", "Slam the engine into full reverse right away!", "Go below deck to read the VHF manual!" },
+                    0, "Spot on! Constant visual contact and flotation save lives in the first seconds."),
+                new("STEP 2: You hit MOB on the GPS. How do you turn the boat back?",
+                    new() { "Execute a controlled Quick-Stop or Figure-8 turn to approach slowly from leeward!", "Crash-jibe at full speed straight downwind toward them!", "Drop the anchor immediately!" },
+                    0, "Correct! A controlled turn lets you approach gently without overshooting."),
+                new("STEP 3: One boat-length away from the person—how do you kill speed?",
+                    new() { "Turn head-to-wind (luffing sails) so the boat slows to ~0 Kn right beside them!", "Sail past at 5 knots and grab their arm!", "Keep sails sheeted in tight!" },
+                    0, "Excellent! Luffing head-to-wind stops the boat cleanly."),
+                new("STEP 4: How do you safely bring them back aboard?",
+                    new() { "Put the engine in NEUTRAL (propeller safety!) and recover from the low leeward side or swim ladder!", "Pull them over the stern while in forward gear!", "Keep motoring slowly while lifting!" },
+                    0, "Bravo! Engine in neutral/off protects the swimmer from the propeller.")
+            }),
+            new("squall", "⛈️", "#e0f2fe", "Sudden Squall (28 Kn) — Reefing!", "Dark clouds hit with 28 Kn gusts! Boat is heeling hard—reef the mainsail fast.", new()
+            {
+                new("STEP 1: Gust hits 28 Kn and the boat heels sharply! First move?",
+                    new() { "Ease the mainsheet to depower and steer slightly up into the wind!", "Grind all sheets tighter!", "Let go of the helm!" },
+                    0, "Great! Easing the mainsheet instantly relieves pressure and levels the boat."),
+                new("STEP 2: Next step to reduce sail area (reefing)?",
+                    new() { "Ease the main halyard down to the reef mark and hook the luff cringle onto the gooseneck reef hook!", "Unfurl more jib!", "Release the boom vang completely!" },
+                    0, "Correct! Securing the reef tack locks in your smaller sail height."),
+                new("STEP 3: Tack is hooked. What do you do with the reefing line (clew)?",
+                    new() { "Tension the aft reefing line tightly to flatten the sail, then re-tension the halyard!", "Leave it slack so it flaps!", "Drop the rudder!" },
+                    0, "Nice! A flat, tight reefed sail handles heavy gusts safely."),
+                new("STEP 4: Sail is reefed and lifejackets are on. How do you proceed?",
+                    new() { "Trim gently for the strong wind and ensure all crew clip in safety harnesses!", "Shake out the reef right away!", "Bear away out of control!" },
+                    0, "Masterful! You tamed the squall like a seasoned skipper!")
+            }),
+            new("engine_fail", "🔧", "#fef3c7", "Engine Failure — Anchor Under Sail!", "Your diesel engine dies entering a bay! Anchor safely using sails alone.", new()
+            {
+                new("STEP 1: The engine dies near the bay entrance. First priority?",
+                    new() { "Stay calm! Keep steering control under sail and check water depth!", "Drop the anchor immediately at 6 knots!", "Broadcast MAYDAY immediately in calm water!" },
+                    0, "Right! Maintain steerageway and assess depth calmly first."),
+                new("STEP 2: How should you approach your chosen anchoring spot under sail?",
+                    new() { "Approach into the wind (head-to-wind) toward an open, clear patch of sand!", "Sail straight downwind at maximum speed!", "Weave tightly between anchored yachts!" },
+                    0, "Smart! Turning into the wind acts as your natural brake."),
+                new("STEP 3: You reach the spot. Exact moment to drop the anchor?",
+                    new() { "Drop the anchor right as the boat stalls to 0 Kn and begins drifting gently astern!", "Drop while moving forward at 5 Kn!", "Drop before entering the bay!" },
+                    0, "Spot on! Drifting astern lays the chain straight without piling up."),
+                new("STEP 4: Anchor is on the seabed. How do you set it without an engine?",
+                    new() { "Drop sails, let wind push you back while paying out 5:1 chain, and verify transit bearings!", "Keep only 1:1 chain out!", "Leave the sails hoisted overnight!" },
+                    0, "Superb seamanship! Clean engineless anchoring achieved!")
+            })
+        };
+    }
+
+    private async Task StartDrill(DrillScenario drill)
+    {
+        await SoundFx.PlayClickAsync();
+        _activeDrill = drill;
+        _stepIndex = 0;
+        _mistakes = 0;
+        _drillCompleted = false;
+        _showConfetti = false;
+        StartStepTimer();
+    }
+
+    private void StartStepTimer()
+    {
+        _timer?.Dispose();
+        _secondsLeft = 20;
+        _lastSelectedIndex = -1;
+        _stepLocked = false;
+        _feedbackText = "";
+        _feedbackIsError = false;
+
+        _timer = new System.Threading.Timer(_ =>
+        {
+            if (_stepLocked || _drillCompleted || _activeDrill == null) return;
+            _secondsLeft--;
+            if (_secondsLeft <= 0)
+            {
+                _secondsLeft = 0;
+                _mistakes++;
+                _feedbackIsError = true;
+                _feedbackText = IsTr ? "⏱️ Süre doldu! Tekrar odaklan ve doğru manevrayı seç!" : "⏱️ Time's up! Focus and pick the right maneuver!";
+                _secondsLeft = 15;
+            }
+            InvokeAsync(StateHasChanged);
+        }, null, 1000, 1000);
+    }
+
+    private async Task AnswerStep(int idx)
+    {
+        if (_activeDrill == null || _stepLocked) return;
+        var step = _activeDrill.Steps[_stepIndex];
+        _lastSelectedIndex = idx;
+
+        if (idx == step.CorrectIndex)
+        {
+            _stepLocked = true;
+            _timer?.Dispose();
+            _feedbackIsError = false;
+            _feedbackText = "✅ " + step.SuccessFeedback;
+            await SoundFx.PlayCorrectAsync();
+            StateHasChanged();
+
+            await Task.Delay(1200);
+            if (_stepIndex + 1 < _activeDrill.Steps.Count)
+            {
+                _stepIndex++;
+                StartStepTimer();
+            }
+            else
+            {
+                _drillCompleted = true;
+                _showConfetti = true;
+                StateStore.CompleteEmergencyDrill(_activeDrill.Id, 40);
+                await SoundFx.PlayVictoryAsync();
+                Snackbar.Add(IsTr ? "Acil durum tatbikatı tamamlandı! (+40 XP) 🆘" : "Emergency drill mastered! (+40 XP) 🆘", Severity.Success);
+            }
+            StateHasChanged();
+        }
+        else
+        {
+            _mistakes++;
+            _feedbackIsError = true;
+            _feedbackText = IsTr
+                ? "⚠️ Dikkat Kaptan! Bu hamle denizde risk oluşturur, güvenli seçeneği tekrar dene!"
+                : "⚠️ Careful Captain! That move is risky at sea—try the safer seamanship option!";
+            await SoundFx.PlayWrongAsync();
+        }
+    }
+
+    private async Task ReturnToDrillList()
+    {
+        await SoundFx.PlayClickAsync();
+        _timer?.Dispose();
+        _activeDrill = null;
+        _drillCompleted = false;
+        _showConfetti = false;
+    }
+
+    private async Task GoBack()
+    {
+        if (_activeDrill != null)
+        {
+            await ReturnToDrillList();
+        }
+        else
+        {
+            await SoundFx.PlayClickAsync();
+            Navigation.NavigateTo("/games");
+        }
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+        Loc.OnChange -= StateHasChanged;
+    }
+
+    private record DrillStep(string Prompt, List<string> Options, int CorrectIndex, string SuccessFeedback);
+    private record DrillScenario(string Id, string Emoji, string BadgeBg, string Title, string Subtitle, List<DrillStep> Steps);
+}

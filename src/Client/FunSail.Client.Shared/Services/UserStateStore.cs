@@ -24,6 +24,16 @@ namespace FunSail.Client.Shared.Services
         public string AccentColor { get; set; } = "#0ea5e9";
     }
 
+    public class VoyageLogEntry
+    {
+        public string Id { get; set; } = Guid.NewGuid().ToString("N");
+        public DateTime Date { get; set; } = DateTime.Today;
+        public string RouteTitle { get; set; } = "";
+        public double NauticalMiles { get; set; }
+        public int MaxWindKnots { get; set; }
+        public string Notes { get; set; } = "";
+    }
+
     public class SavedAccountSummary
     {
         public string Email { get; set; } = "";
@@ -58,6 +68,8 @@ namespace FunSail.Client.Shared.Services
         public HashSet<string> UnlockedSkins { get; private set; } = new() { "classic" };
         public HashSet<string> CheckedGalleyItems { get; private set; } = new();
         public Dictionary<string, int> MiniGameHighScores { get; private set; } = new();
+        public HashSet<string> CompletedEmergencyDrills { get; private set; } = new();
+        public List<VoyageLogEntry> LogbookEntries { get; private set; } = new();
 
         public string EquippedBoatSkin { get; private set; } = "classic";
         public int StreakFreezes { get; private set; } = 0;
@@ -71,6 +83,8 @@ namespace FunSail.Client.Shared.Services
 
         public bool DailyChallengeCompleted =>
             DailyChallengeCompletedDate.HasValue && DailyChallengeCompletedDate.Value.Date == DateTime.Today;
+
+        public double TotalLoggedMiles => Math.Round(LogbookEntries.Sum(e => e.NauticalMiles), 1);
 
         public static IReadOnlyList<BoatSkinInfo> AvailableSkins { get; } = new List<BoatSkinInfo>
         {
@@ -626,6 +640,46 @@ namespace FunSail.Client.Shared.Services
             NotifyStateChanged();
         }
 
+        public void CompleteEmergencyDrill(string drillId, int xpReward = 40)
+        {
+            if (string.IsNullOrWhiteSpace(drillId)) return;
+            bool isNew = CompletedEmergencyDrills.Add(drillId);
+            AddXp(isNew ? xpReward : Math.Max(15, xpReward / 3));
+            RecordDailyActivity();
+            SaveState();
+            NotifyStateChanged();
+        }
+
+        public void AddLogbookEntry(string routeTitle, double nauticalMiles, int maxWindKnots, string notes)
+        {
+            if (string.IsNullOrWhiteSpace(routeTitle)) return;
+            bool firstEver = LogbookEntries.Count == 0;
+            LogbookEntries.Insert(0, new VoyageLogEntry
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                Date = DateTime.Today,
+                RouteTitle = routeTitle.Trim(),
+                NauticalMiles = Math.Max(0, Math.Round(nauticalMiles, 1)),
+                MaxWindKnots = Math.Max(0, maxWindKnots),
+                Notes = (notes ?? string.Empty).Trim()
+            });
+            if (firstEver)
+            {
+                AddXp(15);
+            }
+            SaveState();
+            NotifyStateChanged();
+        }
+
+        public void DeleteLogbookEntry(string id)
+        {
+            if (LogbookEntries.RemoveAll(e => e.Id == id) > 0)
+            {
+                SaveState();
+                NotifyStateChanged();
+            }
+        }
+
         public void ResetAllProgress()
         {
             var keepEmail = CurrentAccountEmail;
@@ -655,6 +709,8 @@ namespace FunSail.Client.Shared.Services
             UnlockedSkins = new() { "classic" };
             CheckedGalleyItems = new();
             MiniGameHighScores = new();
+            CompletedEmergencyDrills = new();
+            LogbookEntries = new();
             EquippedBoatSkin = "classic";
             StreakFreezes = 0;
             SaltyChatCount = 0;
@@ -708,6 +764,8 @@ namespace FunSail.Client.Shared.Services
             UnlockedSkins = new List<string>(UnlockedSkins),
             CheckedGalleyItems = new List<string>(CheckedGalleyItems),
             MiniGameHighScores = new Dictionary<string, int>(MiniGameHighScores),
+            CompletedEmergencyDrills = new List<string>(CompletedEmergencyDrills),
+            LogbookEntries = new List<VoyageLogEntry>(LogbookEntries),
             EquippedBoatSkin = EquippedBoatSkin,
             StreakFreezes = StreakFreezes,
             SaltyChatCount = SaltyChatCount,
@@ -737,6 +795,8 @@ namespace FunSail.Client.Shared.Services
             UnlockedSkins.Add("classic");
             CheckedGalleyItems = new HashSet<string>(snapshot.CheckedGalleyItems ?? new List<string>());
             MiniGameHighScores = snapshot.MiniGameHighScores ?? new Dictionary<string, int>();
+            CompletedEmergencyDrills = new HashSet<string>(snapshot.CompletedEmergencyDrills ?? new List<string>());
+            LogbookEntries = snapshot.LogbookEntries ?? new List<VoyageLogEntry>();
             EquippedBoatSkin = string.IsNullOrWhiteSpace(snapshot.EquippedBoatSkin) ? "classic" : snapshot.EquippedBoatSkin;
             StreakFreezes = snapshot.StreakFreezes;
             SaltyChatCount = snapshot.SaltyChatCount;
@@ -888,6 +948,8 @@ namespace FunSail.Client.Shared.Services
             public List<string>? UnlockedSkins { get; set; }
             public List<string>? CheckedGalleyItems { get; set; }
             public Dictionary<string, int>? MiniGameHighScores { get; set; }
+            public List<string>? CompletedEmergencyDrills { get; set; }
+            public List<VoyageLogEntry>? LogbookEntries { get; set; }
             public string EquippedBoatSkin { get; set; } = "classic";
             public int StreakFreezes { get; set; }
             public int SaltyChatCount { get; set; }

@@ -15,6 +15,8 @@ desktop.ini
 
 # Android / iOS signing keys & secrets (NEVER commit secrets!)
 signing/
+signing.*
+*.rar
 release_output/
 *.keystore
 *.jks

@@ -217,7 +217,9 @@ namespace FunSail.Client.Shared.Services
                     new("custom_ship", "Tersane Tasarımcısı", "Mağazadan yeni bir tekne görünümü açtın.", "🏴‍☠️", 120, s => s.UnlockedSkins.Count > 1),
                     new("sim_master", "Manevra Dehası", "4 farklı simülatör senaryosunu başardın.", "⛵", 250, s => s.CompletedSimulators.Count >= 4),
                     new("grand_admiral", "Büyük Amiral", "Tüm 8 eğitim adasını bitirdin!", "👑", 500, s => s.CompletedLessons.Count >= 8),
-                    new("certified_captain", "Sertifikalı Kaptan", "FunSail Kaptanlık Sınavında %80+ başarı sağladın!", "🎓", 100, s => s.CaptainExamPassed)
+                    new("certified_captain", "Sertifikalı Kaptan", "FunSail Kaptanlık Sınavında %80+ başarı sağladın!", "🎓", 100, s => s.CaptainExamPassed),
+                    new("emergency_hero", "Acil Durum Kahramanı", "MOB, Fırtına ve Motor Arızası tatbikatlarını tamamladın!", "🆘", 120, s => s.CompletedEmergencyDrills.Count >= 3),
+                    new("sea_logger", "Seyir Günlüğü", "Kaptan Seyir Defterine ilk seyir kaydını girdin.", "📓", 15, s => s.LogbookEntries.Count >= 1)
                 };
             }
             else
@@ -234,7 +236,9 @@ namespace FunSail.Client.Shared.Services
                     new("custom_ship", "Shipyard Stylist", "Unlocked a custom boat skin in the shop.", "🏴‍☠️", 120, s => s.UnlockedSkins.Count > 1),
                     new("sim_master", "Maneuver Master", "Completed 4 different simulator scenarios.", "⛵", 250, s => s.CompletedSimulators.Count >= 4),
                     new("grand_admiral", "Grand Admiral", "Conquered all 8 sailing islands!", "👑", 500, s => s.CompletedLessons.Count >= 8),
-                    new("certified_captain", "Certified Captain", "Scored 80%+ on the FunSail Captain's Exam!", "🎓", 100, s => s.CaptainExamPassed)
+                    new("certified_captain", "Certified Captain", "Scored 80%+ on the FunSail Captain's Exam!", "🎓", 100, s => s.CaptainExamPassed),
+                    new("emergency_hero", "Emergency Hero", "Mastered MOB, Squall Reefing & Engine Failure drills!", "🆘", 120, s => s.CompletedEmergencyDrills.Count >= 3),
+                    new("sea_logger", "Sea Logger", "Recorded your first voyage in the Captain's Logbook.", "📓", 15, s => s.LogbookEntries.Count >= 1)
                 };
             }
         }

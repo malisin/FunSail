@@ -1,0 +1,621 @@
+@page "/toolkit"
+@layout MainLayout
+@implements IDisposable
+@inject UserStateStore StateStore
+@inject SoundFxService SoundFx
+@inject ISnackbar Snackbar
+
+<div class="toolkit-container px-4 py-3 pb-20">
+    <!-- Hero Header -->
+    <div class="toolkit-hero rounded-2xl pa-4 text-white mb-4 shadow-sm">
+        <div class="d-flex align-center gap-3">
+            <div class="hero-emoji-box">🧰</div>
+            <div>
+                <MudText Typo="Typo.h6" Class="fw-bold font-outfit">
+                    @(IsTr ? "Kaptan Alet Çantası" : "Captain's Onboard Toolkit")
+                </MudText>
+                <MudText Typo="Typo.caption" Style="opacity: 0.92;">
+                    @(IsTr ? "Gerçek teknede de çevrimdışı kullanabileceğin 3 pratik araç!" : "3 real-world offline tools built for actual time on the water!")
+                </MudText>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tool Sub-Tabs -->
+    <div class="tool-tabs mb-4">
+        <button class="tool-tab @(_activeTool == "anchor" ? "active" : "")" @onclick='() => SwitchTool("anchor")'>
+            ⚓ @(IsTr ? "Zincir" : "Anchor")
+        </button>
+        <button class="tool-tab @(_activeTool == "horns" ? "active" : "")" @onclick='() => SwitchTool("horns")'>
+            📯 @(IsTr ? "Düdükler" : "Horns")
+        </button>
+        <button class="tool-tab @(_activeTool == "logbook" ? "active" : "")" @onclick='() => SwitchTool("logbook")'>
+            📓 @(IsTr ? "Seyir Defteri" : "Logbook")
+        </button>
+    </div>
+
+    @if (_activeTool == "anchor")
+    {
+        <!-- TOOL 1: ANCHOR SCOPE CALCULATOR -->
+        <div class="tool-card bg-white rounded-2xl pa-4 shadow-sm">
+            <div class="d-flex justify-space-between align-center mb-2">
+                <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">
+                    ⚓ @(IsTr ? "Demir Zincir Hesaplayıcı" : "Anchor Scope Calculator")
+                </MudText>
+                <span class="scope-pill">@_scopeRatio:1 @(IsTr ? "Oran" : "Scope")</span>
+            </div>
+
+            <!-- Live SVG Anchor Catenary Diagram -->
+            <div class="anchor-svg-box rounded-xl mb-4 overflow-hidden">
+                <svg viewBox="0 0 360 175" width="100%" height="175" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="skyTk" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#bae6fd" />
+                            <stop offset="100%" stop-color="#e0f2fe" />
+                        </linearGradient>
+                        <linearGradient id="seaTk" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#0ea5e9" />
+                            <stop offset="100%" stop-color="#0369a1" />
+                        </linearGradient>
+                    </defs>
+                    <!-- Sky & Sea -->
+                    <rect x="0" y="0" width="360" height="58" fill="url(#skyTk)" />
+                    <rect x="0" y="58" width="360" height="92" fill="url(#seaTk)" />
+                    <!-- Seabed -->
+                    <path d="M 0,145 Q 90,138 180,146 T 360,143 L 360,175 L 0,175 Z" fill="#d97706" />
+                    <path d="M 0,152 Q 120,146 240,154 T 360,150 L 360,175 L 0,175 Z" fill="#b45309" opacity="0.55" />
+
+                    <!-- Depth Vertical Ruler -->
+                    <line x1="30" y1="58" x2="30" y2="145" stroke="#ffffff" stroke-width="1.6" stroke-dasharray="4 3" />
+                    <line x1="25" y1="58" x2="35" y2="58" stroke="#ffffff" stroke-width="2" />
+                    <line x1="25" y1="145" x2="35" y2="145" stroke="#ffffff" stroke-width="2" />
+                    <rect x="36" y="92" width="54" height="20" rx="6" fill="rgba(15,23,42,0.72)" />
+                    <text x="63" y="106" text-anchor="middle" fill="#fde047" font-size="11" font-weight="800">@($"{_depthMeters:0} m")</text>
+
+                    <!-- Boat on surface -->
+                    <g transform="translate(245, 32)">
+                        <path d="M 8,26 L 78,26 L 68,36 L 16,36 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2" />
+                        <line x1="42" y1="26" x2="42" y2="2" stroke="#0f172a" stroke-width="2.5" />
+                        <path d="M 42,4 L 66,23 L 42,23 Z" fill="#f8fafc" stroke="#0284c7" stroke-width="1.2" />
+                        <circle cx="8" cy="26" r="3" fill="#f59e0b" />
+                    </g>
+
+                    <!-- Anchor on seabed (moves left as scope grows!) -->
+                    <g transform="translate(@AnchorX, 134)">
+                        <path d="M 0,-4 L 0,10 M -7,5 Q 0,14 7,5 M -5,-1 L 5,-1" stroke="#0f172a" stroke-width="2.6" fill="none" stroke-linecap="round" />
+                        <circle cx="0" cy="-4" r="3" fill="#fde047" stroke="#0f172a" stroke-width="1.5" />
+                    </g>
+
+                    <!-- Catenary Chain Curve from Bow (253,58) to Anchor -->
+                    <path d="@ChainPath" fill="none" stroke="#fde047" stroke-width="3.2" stroke-dasharray="5 3" stroke-linecap="round" />
+
+                    <!-- Chain Label Pill -->
+                    <rect x="135" y="108" width="118" height="22" rx="8" fill="rgba(15,23,42,0.82)" />
+                    <text x="194" y="123" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800">
+                        ⛓️ @($"{RecommendedChain:0.0} m") (@_scopeRatio:1)
+                    </text>
+
+                    <!-- Seabed label -->
+                    <text x="180" y="167" text-anchor="middle" fill="#fef3c7" font-size="10" font-weight="700">
+                        @(IsTr ? $"Salınım Yarıçapı ≈ {SwingRadius:0.0} m (Tekne + Zincir)" : $"Swing Radius ≈ {SwingRadius:0.0} m (Boat + Chain)")
+                    </text>
+                </svg>
+            </div>
+
+            <!-- Output Stat Boxes -->
+            <div class="calc-result-grid mb-4">
+                <div class="calc-stat-box primary">
+                    <span class="calc-lbl">@(IsTr ? "Önerilen Zincir" : "Recommended Chain")</span>
+                    <span class="calc-val">@($"{RecommendedChain:0.0} m")</span>
+                </div>
+                <div class="calc-stat-box">
+                    <span class="calc-lbl">@(IsTr ? "Salınım Yarıçapı" : "Swing Radius")</span>
+                    <span class="calc-val">@($"{SwingRadius:0.0} m")</span>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="mb-3">
+                <div class="d-flex justify-space-between align-center mb-1">
+                    <span class="ctrl-lbl">🌊 @(IsTr ? "Su Derinliği" : "Water Depth")</span>
+                    <span class="ctrl-val">@($"{_depthMeters:0} m")</span>
+                </div>
+                <input type="range" min="2" max="25" step="1" class="tk-slider w-full" @bind="_depthMeters" @bind:event="oninput" />
+            </div>
+
+            <div class="mb-3">
+                <div class="d-flex justify-space-between align-center mb-1">
+                    <span class="ctrl-lbl">⛵ @(IsTr ? "Baş Makara Yüksekliği (Su üstü)" : "Bow Roller Height (Above water)")</span>
+                    <span class="ctrl-val">@($"{_bowHeight:0.0} m")</span>
+                </div>
+                <input type="range" min="1.0" max="2.5" step="0.5" class="tk-slider w-full" @bind="_bowHeight" @bind:event="oninput" />
+            </div>
+
+            <div class="mb-3">
+                <span class="ctrl-lbl d-block mb-2">💨 @(IsTr ? "Hava & Demirleme Koşulu" : "Wind & Anchoring Condition")</span>
+                <div class="scope-btn-row">
+                    <button class="scope-opt @(_scopeRatio == 3 ? "active" : "")" @onclick="() => SelectScope(3)">
+                        <span>🌤️ 3:1</span>
+                        <small>@(IsTr ? "Sakin / Öğle" : "Calm / Lunch")</small>
+                    </button>
+                    <button class="scope-opt @(_scopeRatio == 5 ? "active" : "")" @onclick="() => SelectScope(5)">
+                        <span>💨 5:1</span>
+                        <small>@(IsTr ? "Gece / Normal" : "Overnight")</small>
+                    </button>
+                    <button class="scope-opt @(_scopeRatio == 7 ? "active" : "")" @onclick="() => SelectScope(7)">
+                        <span>⛈️ 7:1</span>
+                        <small>@(IsTr ? "Sert Rüzgar" : "Strong Wind")</small>
+                    </button>
+                </div>
+            </div>
+
+            <div class="seabed-tip pa-3 rounded-xl">
+                <b>💡 @(IsTr ? "Kaptan İpucu:" : "Captain's Tip:")</b>
+                @(IsTr
+                    ? $"Toplam yükseklik ({_depthMeters:0}m su + {_bowHeight:0.0}m baş makara = {TotalHeight:0.0}m) × {_scopeRatio} = {RecommendedChain:0.0}m zincir! Zincir yalnızca halat değilse tam zincirde 5:1 kuralı altın standarttır; halat+zincir kombinasyonunda 7:1 önerilir."
+                    : $"Total height ({_depthMeters:0}m depth + {_bowHeight:0.0}m bow roller = {TotalHeight:0.0}m) × {_scopeRatio} = {RecommendedChain:0.0}m chain! 5:1 is the golden standard for all-chain; use 7:1 for rope+chain or heavy wind.")
+            </div>
+        </div>
+    }
+    else if (_activeTool == "horns")
+    {
+        <!-- TOOL 2: REAL COLREGS MARINE HORN SOUNDBOARD -->
+        <div class="tool-card bg-white rounded-2xl pa-4 shadow-sm">
+            <div class="d-flex justify-space-between align-center mb-2">
+                <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">
+                    📯 @(IsTr ? "COLREGs Sesli Düdük Sinyalleri" : "COLREGs Marine Horn Signals")
+                </MudText>
+                <span class="scope-pill">🔊 @(IsTr ? "Sesli" : "Audio")</span>
+            </div>
+            <MudText Typo="Typo.caption" Class="text-secondary d-block mb-3">
+                @(IsTr
+                    ? "Bir karta dokunarak gerçek denizci düdüğü sinyalini dinle ve uluslararası anlamını pekiştir!"
+                    : "Tap any card to hear the authentic marine horn blast pattern and master its COLREGs meaning!")
+            </MudText>
+
+            <div class="d-flex flex-column gap-3">
+                @foreach (var sig in _hornSignals)
+                {
+                    var isPlaying = _playingSignalId == sig.Id;
+                    <div class="horn-row @(isPlaying ? "playing" : "") @(sig.IsDanger ? "danger" : "")" @onclick="() => PlayHorn(sig)">
+                        <div class="horn-pattern-visual">
+                            @foreach (char ch in sig.Pattern)
+                            {
+                                <span class="blast-bar @(ch == 'L' ? "long" : "short") @(isPlaying ? "pulse" : "")"></span>
+                            }
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="fw-bold text-navy" style="font-size: 0.9rem;">
+                                @(IsTr ? sig.TitleTr : sig.TitleEn)
+                            </div>
+                            <div class="text-secondary" style="font-size: 0.76rem; line-height: 1.4;">
+                                @(IsTr ? sig.DescTr : sig.DescEn)
+                            </div>
+                        </div>
+                        <div class="horn-play-badge">
+                            @(isPlaying ? "🔊" : "▶")
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- TOOL 3: CAPTAIN'S PERSONAL LOGBOOK -->
+        <div class="tool-card bg-white rounded-2xl pa-4 shadow-sm">
+            <div class="d-flex justify-space-between align-center mb-3">
+                <div>
+                    <MudText Typo="Typo.subtitle1" Class="fw-bold text-navy font-outfit">
+                        📓 @(IsTr ? "Kaptan Seyir Defteri" : "Captain's Logbook")
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="text-secondary">
+                        @(IsTr
+                            ? $"Toplam {StateStore.LogbookEntries.Count} seyir • {StateStore.TotalLoggedMiles:0.0} Deniz Mili (NM)"
+                            : $"Total {StateStore.LogbookEntries.Count} voyages • {StateStore.TotalLoggedMiles:0.0} Nautical Miles (NM)")
+                    </MudText>
+                </div>
+                <button class="add-log-toggle" @onclick="() => _showAddLogForm = !_showAddLogForm">
+                    @(_showAddLogForm ? "✕" : (IsTr ? "+ Yeni Seyir" : "+ Add Log"))
+                </button>
+            </div>
+
+            @if (_showAddLogForm)
+            {
+                <div class="log-form-box pa-3 rounded-xl mb-4">
+                    <div class="mb-2">
+                        <label class="field-lbl">@(IsTr ? "Rota / Koy Adı" : "Route / Bay Name")</label>
+                        <input type="text" class="tk-input w-full" placeholder="@(IsTr ? "Örn. Göcek → Sarsala Koyu" : "e.g. Bodrum → Orak Island")" @bind="_newRoute" maxlength="50" />
+                    </div>
+                    <div class="d-flex gap-2 mb-2">
+                        <div class="flex-grow-1">
+                            <label class="field-lbl">@(IsTr ? "Mesafe (NM)" : "Distance (NM)")</label>
+                            <input type="number" step="0.5" min="0" max="500" class="tk-input w-full" @bind="_newMiles" />
+                        </div>
+                        <div class="flex-grow-1">
+                            <label class="field-lbl">@(IsTr ? "Maks Rüzgar (Kn)" : "Max Wind (Kn)")</label>
+                            <input type="number" step="1" min="0" max="60" class="tk-input w-full" @bind="_newWind" />
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="field-lbl">@(IsTr ? "Kaptan Notu (İsteğe bağlı)" : "Captain's Note (Optional)")</label>
+                        <input type="text" class="tk-input w-full" placeholder="@(IsTr ? "Örn. Öğleden sonra 14 Kn meltem, harika apaz!" : "e.g. Great 14 Kn beam reach!")" @bind="_newNotes" maxlength="100" />
+                    </div>
+                    <button class="fun-btn fun-btn-primary w-full" style="padding: 10px;" @onclick="SaveLogEntry">
+                        💾 @(IsTr ? "Seyir Defterine Kaydet" : "Save to Logbook")
+                    </button>
+                </div>
+            }
+
+            @if (StateStore.LogbookEntries.Count == 0)
+            {
+                <div class="empty-log-box text-center pa-5 rounded-xl">
+                    <div style="font-size: 2.3rem;">🧭</div>
+                    <MudText Typo="Typo.subtitle2" Class="fw-bold text-navy mt-2">
+                        @(IsTr ? "Henüz seyir kaydın yok!" : "No voyage entries yet!")
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="text-secondary d-block mt-1">
+                        @(IsTr ? "Gerçek veya sanal ilk seyir günlüğünü ekle, +15 XP kazan!" : "Log your first real or practice voyage to earn +15 XP!")
+                    </MudText>
+                </div>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-3">
+                    @foreach (var entry in StateStore.LogbookEntries)
+                    {
+                        <div class="log-entry-card pa-3 rounded-xl">
+                            <div class="d-flex justify-space-between align-start">
+                                <div>
+                                    <div class="fw-bold text-navy" style="font-size: 0.92rem;">⛵ @entry.RouteTitle</div>
+                                    <div class="text-secondary" style="font-size: 0.72rem;">📅 @entry.Date.ToString("dd MMM yyyy")</div>
+                                </div>
+                                <button class="del-log-btn" title="Sil" @onclick="() => DeleteLogEntry(entry.Id)">🗑️</button>
+                            </div>
+                            <div class="d-flex gap-2 mt-2 flex-wrap">
+                                <span class="log-chip">📏 @($"{entry.NauticalMiles:0.0} NM")</span>
+                                <span class="log-chip wind">💨 @($"{entry.MaxWindKnots} Kn")</span>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(entry.Notes))
+                            {
+                                <div class="log-note mt-2">“@entry.Notes”</div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<style>
+    .toolkit-container {
+        max-width: 440px;
+        margin: 0 auto;
+        font-family: 'Outfit', sans-serif;
+    }
+    .toolkit-hero {
+        background: linear-gradient(135deg, #0f172a 0%, #0369a1 100%);
+    }
+    .hero-emoji-box {
+        width: 52px;
+        height: 52px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.16);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.8rem;
+        flex-shrink: 0;
+    }
+    .tool-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        background: #f1f5f9;
+        padding: 4px;
+        border-radius: 14px;
+    }
+    .tool-tab {
+        border: none;
+        background: transparent;
+        padding: 9px 4px;
+        border-radius: 11px;
+        font-family: 'Outfit', sans-serif;
+        font-weight: 800;
+        font-size: 0.8rem;
+        color: #64748b;
+        cursor: pointer;
+        transition: all 0.16s ease;
+    }
+    .tool-tab.active {
+        background: #ffffff;
+        color: #0f172a;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+    .tool-card {
+        border: 2px solid #e2e8f0;
+    }
+    .scope-pill {
+        background: #e0f2fe;
+        color: #0369a1;
+        font-size: 0.74rem;
+        font-weight: 800;
+        padding: 3px 10px;
+        border-radius: 99px;
+    }
+    .anchor-svg-box {
+        border: 2px solid #bae6fd;
+        background: #e0f2fe;
+    }
+    .calc-result-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+    .calc-stat-box {
+        background: #f8fafc;
+        border: 2px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 12px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .calc-stat-box.primary {
+        background: #f0f9ff;
+        border-color: #38bdf8;
+    }
+    .calc-lbl { font-size: 0.72rem; font-weight: 700; color: #64748b; }
+    .calc-val { font-size: 1.35rem; font-weight: 800; color: #0f172a; }
+    .ctrl-lbl { font-size: 0.8rem; font-weight: 700; color: #334155; }
+    .ctrl-val { font-size: 0.84rem; font-weight: 800; color: #0284c7; }
+    .tk-slider { accent-color: #0ea5e9; cursor: pointer; }
+    .scope-btn-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+    }
+    .scope-opt {
+        border: 2px solid #e2e8f0;
+        border-bottom: 4px solid #cbd5e1;
+        border-radius: 14px;
+        background: #ffffff;
+        padding: 8px 4px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        cursor: pointer;
+        font-family: 'Outfit', sans-serif;
+    }
+    .scope-opt span { font-weight: 800; font-size: 0.86rem; color: #0f172a; }
+    .scope-opt small { font-size: 0.68rem; color: #64748b; font-weight: 600; }
+    .scope-opt.active {
+        border-color: #0ea5e9;
+        border-bottom-color: #0284c7;
+        background: #e0f2fe;
+    }
+    .seabed-tip {
+        background: #fffbeb;
+        border: 1.5px solid #fde68a;
+        color: #78350f;
+        font-size: 0.78rem;
+        line-height: 1.5;
+    }
+
+    .horn-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        border: 2px solid #e2e8f0;
+        border-bottom: 4px solid #cbd5e1;
+        border-radius: 16px;
+        background: #f8fafc;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .horn-row.danger {
+        background: #fff1f2;
+        border-color: #fecdd3;
+        border-bottom-color: #fda4af;
+    }
+    .horn-row.playing {
+        border-color: #0ea5e9;
+        background: #e0f2fe;
+        transform: scale(0.99);
+    }
+    .horn-pattern-visual {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 64px;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+    .blast-bar {
+        display: inline-block;
+        height: 10px;
+        border-radius: 99px;
+        background: #0284c7;
+    }
+    .blast-bar.short { width: 10px; }
+    .blast-bar.long { width: 28px; }
+    .horn-row.danger .blast-bar { background: #e11d48; }
+    .blast-bar.pulse { animation: blastPop 0.45s infinite alternate; }
+    @@keyframes blastPop {
+        from { transform: scale(1); opacity: 0.75; }
+        to { transform: scale(1.25); opacity: 1; }
+    }
+    .horn-play-badge {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: #ffffff;
+        border: 2px solid #bae6fd;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.85rem;
+        color: #0284c7;
+        flex-shrink: 0;
+    }
+
+    .add-log-toggle {
+        border: none;
+        background: #0ea5e9;
+        color: #ffffff;
+        font-family: 'Outfit', sans-serif;
+        font-weight: 800;
+        font-size: 0.78rem;
+        padding: 7px 12px;
+        border-radius: 12px;
+        cursor: pointer;
+        box-shadow: 0 3px 0 #0284c7;
+    }
+    .log-form-box {
+        background: #f0f9ff;
+        border: 1.5px solid #bae6fd;
+    }
+    .field-lbl { display: block; font-size: 0.72rem; font-weight: 700; color: #334155; margin-bottom: 3px; }
+    .tk-input {
+        border: 1.5px solid #cbd5e1;
+        border-radius: 10px;
+        padding: 8px 10px;
+        font-family: 'Outfit', sans-serif;
+        font-size: 0.86rem;
+        font-weight: 600;
+        background: #ffffff;
+        color: #0f172a;
+        outline: none;
+    }
+    .tk-input:focus { border-color: #0ea5e9; }
+    .empty-log-box {
+        background: #f8fafc;
+        border: 2px dashed #cbd5e1;
+    }
+    .log-entry-card {
+        background: #f8fafc;
+        border: 2px solid #e2e8f0;
+    }
+    .del-log-btn {
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        font-size: 0.95rem;
+        opacity: 0.75;
+    }
+    .log-chip {
+        background: #e0f2fe;
+        color: #0369a1;
+        font-size: 0.72rem;
+        font-weight: 800;
+        padding: 2px 9px;
+        border-radius: 99px;
+    }
+    .log-chip.wind { background: #fef3c7; color: #b45309; }
+    .log-note { font-size: 0.78rem; color: #475569; font-style: italic; }
+    .w-full { width: 100%; }
+</style>
+
+@code {
+    private string _activeTool = "anchor";
+    private double _depthMeters = 7;
+    private double _bowHeight = 1.5;
+    private int _scopeRatio = 5;
+
+    private string? _playingSignalId;
+
+    private bool _showAddLogForm = false;
+    private string _newRoute = "";
+    private double _newMiles = 8.5;
+    private int _newWind = 12;
+    private string _newNotes = "";
+
+    private bool IsTr => Loc.CurrentLanguage == "tr";
+
+    private double TotalHeight => _depthMeters + _bowHeight;
+    private double RecommendedChain => Math.Round(TotalHeight * _scopeRatio, 1);
+    private double SwingRadius => Math.Round(Math.Sqrt(Math.Max(0, RecommendedChain * RecommendedChain - TotalHeight * TotalHeight)) + 11.0, 1);
+
+    private int AnchorX => _scopeRatio switch { 3 => 155, 5 => 105, _ => 68 };
+    private string ChainPath => $"M 253,58 Q {(253 + AnchorX) / 2 - 15},138 {AnchorX},136";
+
+    private readonly List<HornSignalItem> _hornSignals = new()
+    {
+        new("s1", "S", "1 Kısa Düdük", "1 Short Blast", "Rotamı SANCAĞA (Sağa) değiştiriyorum.", "I am altering my course to STARBOARD (Right).", false),
+        new("s2", "SS", "2 Kısa Düdük", "2 Short Blasts", "Rotamı İSKELEYE (Sola) değiştiriyorum.", "I am altering my course to PORT (Left).", false),
+        new("s3", "SSS", "3 Kısa Düdük", "3 Short Blasts", "Makinelerimi TORNİSTAN (Geri) çalıştırıyorum.", "I am operating astern propulsion (Reverse).", false),
+        new("s5", "SSSSS", "5 Kısa Düdük (ACİL!)", "5 Short Blasts (DANGER!)", "Niyetini anlamıyorum / Çatışma tehlikesi! Dikkat!", "Doubt / Danger! I do not understand your intentions!", true),
+        new("l1", "L", "1 Uzun Düdük", "1 Prolonged Blast", "Kör dönüşe yaklaşım veya siste yolda olan motorlu tekne.", "Approaching a blind bend or power vessel underway in fog.", false),
+        new("lss", "LSS", "1 Uzun + 2 Kısa Düdük", "1 Prolonged + 2 Short", "Sis içinde seyreden YELKENLİ TEKNE! (2 dakikada bir)", "SAILING VESSEL underway in fog! (Every 2 minutes)", false)
+    };
+
+    protected override void OnInitialized()
+    {
+        Loc.OnChange += StateHasChanged;
+        StateStore.OnChange += StateHasChanged;
+    }
+
+    private async Task SwitchTool(string tool)
+    {
+        await SoundFx.PlayClickAsync();
+        _activeTool = tool;
+    }
+
+    private async Task SelectScope(int ratio)
+    {
+        await SoundFx.PlayClickAsync();
+        _scopeRatio = ratio;
+    }
+
+    private async Task PlayHorn(HornSignalItem sig)
+    {
+        _playingSignalId = sig.Id;
+        StateHasChanged();
+        await SoundFx.PlayHornPatternAsync(sig.Pattern);
+        int delayMs = sig.Pattern.Sum(c => c == 'L' ? 1550 : 680);
+        await Task.Delay(Math.Min(delayMs, 3800));
+        if (_playingSignalId == sig.Id)
+        {
+            _playingSignalId = null;
+            StateHasChanged();
+        }
+    }
+
+    private async Task SaveLogEntry()
+    {
+        if (string.IsNullOrWhiteSpace(_newRoute))
+        {
+            await SoundFx.PlayWrongAsync();
+            Snackbar.Add(IsTr ? "Lütfen bir rota veya koy adı yaz!" : "Please enter a route or bay name!", Severity.Warning);
+            return;
+        }
+        bool first = StateStore.LogbookEntries.Count == 0;
+        StateStore.AddLogbookEntry(_newRoute, _newMiles, _newWind, _newNotes);
+        await SoundFx.PlayCorrectAsync();
+        Snackbar.Add(
+            first
+                ? (IsTr ? "İlk seyir günlüğün kaydedildi! (+15 XP) 📓" : "First voyage logged! (+15 XP) 📓")
+                : (IsTr ? "Seyir defterine eklendi! ⛵" : "Added to Captain's Logbook! ⛵"),
+            Severity.Success);
+        _newRoute = "";
+        _newNotes = "";
+        _showAddLogForm = false;
+    }
+
+    private async Task DeleteLogEntry(string id)
+    {
+        await SoundFx.PlayClickAsync();
+        StateStore.DeleteLogbookEntry(id);
+    }
+
+    public void Dispose()
+    {
+        Loc.OnChange -= StateHasChanged;
+        StateStore.OnChange -= StateHasChanged;
+    }
+
+    private record HornSignalItem(string Id, string Pattern, string TitleTr, string TitleEn, string DescTr, string DescEn, bool IsDanger);
+}

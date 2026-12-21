@@ -35,12 +35,14 @@
 
     <!-- Quick Mode + Calm / Windy Condition Bar -->
     <div class="sim-mode-bar bg-white border-b border-light px-2 py-2 d-flex flex-column gap-2">
-        <!-- Quick Practice Modes: Docking vs Side vs Stern-To vs Anchoring -->
+        <!-- Quick Practice Modes: Docking, Side, Stern-To, Anchoring, Regatta, Night Sail -->
         <div class="d-flex gap-1 overflow-x-auto" style="scrollbar-width: none;">
-            <button class="mode-chip @(ScenarioIndex == 0 ? "active" : "")" @onclick="() => SwitchScenario(0)">⚓ @(IsTr ? "Limana Yanaş" : "Docking")</button>
+            <button class="mode-chip @(ScenarioIndex == 0 ? "active" : "")" @onclick="() => SwitchScenario(0)">⚓ @(IsTr ? "Yanaşma" : "Docking")</button>
             <button class="mode-chip @(ScenarioIndex == 2 ? "active" : "")" @onclick="() => SwitchScenario(2)">↔️ @(IsTr ? "Yandan" : "Side")</button>
             <button class="mode-chip @(ScenarioIndex == 3 ? "active" : "")" @onclick="() => SwitchScenario(3)">🔙 @(IsTr ? "Kıçtan" : "Stern-To")</button>
             <button class="mode-chip @(ScenarioIndex == 7 ? "active" : "")" @onclick="() => SwitchScenario(7)">🏝️ @(IsTr ? "Demirleme" : "Anchoring")</button>
+            <button class="mode-chip @(ScenarioIndex == 8 ? "active" : "")" @onclick="() => SwitchScenario(8)">🏁 @(IsTr ? "Regatta" : "Regatta")</button>
+            <button class="mode-chip @(ScenarioIndex == 9 ? "active" : "")" @onclick="() => SwitchScenario(9)">🌙 @(IsTr ? "Gece Seyri" : "Night Sail")</button>
         </div>
 
         <!-- Calm vs Moderate vs Strong Wind Condition Toggle -->
@@ -73,7 +75,13 @@
                 <span class="hud-item bg-navy rounded-pill px-3 py-1 shadow-sm">
                     @_equippedSkin.Emoji @Loc.Get("sim_speed", _displaySpeed)
                 </span>
-                @if (_isAnchoringScenario && _anchorDropped)
+                @if (_isRegattaScenario)
+                {
+                    <span class="hud-item bg-orange rounded-pill px-3 py-1 shadow-sm">
+                        🏁 @_regattaGateIndex/3 • ⏱️ @($"{_timeElapsed:0.0}s")
+                    </span>
+                }
+                else if (_isAnchoringScenario && _anchorDropped)
                 {
                     <span class="hud-item bg-emerald rounded-pill px-3 py-1 shadow-sm">
                         ⛓️ @(IsTr ? $"Kaloma: {_anchorScopeMeters:0}m / 20m" : $"Scope: {_anchorScopeMeters:0}m / 20m")
@@ -103,8 +111,8 @@
         <svg viewBox="0 0 800 600" class="simulator-svg" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
             <defs>
                 <pattern id="water-pattern" width="80" height="80" patternUnits="userSpaceOnUse">
-                    <path d="M 0 40 Q 20 30, 40 40 T 80 40" fill="none" stroke="#bae6fd" stroke-width="2" opacity="0.8" />
-                    <path d="M 0 70 Q 20 60, 40 70 T 80 70" fill="none" stroke="#bae6fd" stroke-width="1" opacity="0.45" />
+                    <path d="M 0 40 Q 20 30, 40 40 T 80 40" fill="none" stroke="@(_isNightScenario ? "#1e3a8a" : "#bae6fd")" stroke-width="2" opacity="0.8" />
+                    <path d="M 0 70 Q 20 60, 40 70 T 80 70" fill="none" stroke="@(_isNightScenario ? "#1e3a8a" : "#bae6fd")" stroke-width="1" opacity="0.45" />
                 </pattern>
                 <pattern id="wood-pattern" width="15" height="30" patternUnits="userSpaceOnUse">
                     <rect width="15" height="30" fill="#b45309" />
@@ -118,7 +126,7 @@
             </defs>
 
             <!-- Ocean Background -->
-            <rect width="800" height="600" fill="@(_isAnchoringScenario ? "#cffafe" : "#e0f2fe")" />
+            <rect width="800" height="600" fill="@(_isNightScenario ? "#0b132b" : (_isAnchoringScenario ? "#cffafe" : "#e0f2fe"))" />
             <rect width="800" height="600" fill="url(#water-pattern)" />
 
             <!-- Wind Flow Lines (hidden in 0 Kn Calm mode!) -->
@@ -130,9 +138,9 @@
                           y1="@wl.Y.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
                           x2="@((wl.X + wl.Dx).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))"
                           y2="@((wl.Y + wl.Dy).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))"
-                          stroke="@(_windMode == WindMode.Strong ? "#0284c7" : "#38bdf8")"
+                          stroke="@(_isNightScenario ? "#38bdf8" : (_windMode == WindMode.Strong ? "#0284c7" : "#38bdf8"))"
                           stroke-width="@(_windMode == WindMode.Strong ? "2.6" : "1.8")"
-                          stroke-linecap="round" opacity="0.55" />
+                          stroke-linecap="round" opacity="@(_isNightScenario ? "0.28" : "0.55")" />
                 }
             }
 
@@ -149,13 +157,62 @@
                         opacity="@opacity.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />
             }
 
-            <!-- Target Mooring / Anchoring Zone -->
-            <rect x="@_target.X" y="@_target.Y" width="@_target.Width" height="@_target.Height"
-                  fill="url(#target-gradient)" stroke="#10b981" stroke-width="3.5" stroke-dasharray="8 5" rx="14" class="target-glow" />
-            <text x="@(_target.X + _target.Width/2)" y="@(_target.Y + _target.Height/2 + 5)"
-                  fill="#065f46" font-size="13" font-weight="800" text-anchor="middle" class="font-outfit">
-                @(_isCompleted ? "⚓ OK!" : _targetLabel)
-            </text>
+            <!-- Regatta Race Buoys (1 -> 2 -> 3) -->
+            @if (_isRegattaScenario)
+            {
+                @for (int b = 0; b < _regattaBuoys.Count; b++)
+                {
+                    var rb = _regattaBuoys[b];
+                    bool isDone = b < _regattaGateIndex;
+                    bool isActive = b == _regattaGateIndex;
+                    <g>
+                        <circle cx="@rb.X.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
+                                cy="@rb.Y.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
+                                r="@(isActive ? "48" : "24")"
+                                fill="@(isDone ? "rgba(34,197,94,0.22)" : (isActive ? "rgba(245,158,11,0.24)" : "rgba(148,163,184,0.16)"))"
+                                stroke="@(isDone ? "#22c55e" : (isActive ? "#f59e0b" : "#94a3b8"))"
+                                stroke-width="3" stroke-dasharray="6 4" />
+                        <circle cx="@rb.X.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
+                                cy="@rb.Y.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
+                                r="14" fill="@(isDone ? "#10b981" : "#f59e0b")" stroke="#ffffff" stroke-width="2.5" />
+                        <text x="@rb.X.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
+                              y="@((rb.Y + 5).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))"
+                              text-anchor="middle" fill="#ffffff" font-size="13" font-weight="900">@(isDone ? "✓" : (b + 1).ToString())</text>
+                    </g>
+                }
+            }
+
+            <!-- Night Navigation: Moving Oncoming Vessel (Only glowing navigation lights visible!) -->
+            @if (_isNightScenario)
+            {
+                <g transform="translate(@_nightShipX.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture), @_nightShipY.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))">
+                    <!-- Faint dark hull silhouette -->
+                    <rect x="-26" y="-11" width="52" height="22" rx="10" fill="#1e293b" stroke="#334155" stroke-width="1" opacity="0.65" />
+                    <!-- Starboard Green Light (moving right -> bottom side is starboard!) -->
+                    <circle cx="14" cy="10" r="14" fill="#22c55e" opacity="0.22" />
+                    <circle cx="14" cy="10" r="5" fill="#4ade80" />
+                    <!-- Port Red Light (moving right -> top side is port!) -->
+                    <circle cx="14" cy="-10" r="14" fill="#ef4444" opacity="0.22" />
+                    <circle cx="14" cy="-10" r="5" fill="#f87171" />
+                    <!-- White Masthead Light -->
+                    <circle cx="0" cy="0" r="16" fill="#ffffff" opacity="0.2" />
+                    <circle cx="0" cy="0" r="4.5" fill="#ffffff" />
+                    <text x="0" y="-22" text-anchor="middle" fill="#fca5a5" font-size="11" font-weight="800">@(IsTr ? "🚢 Gemi (Kırmızı/Yeşil)" : "🚢 Vessel (Nav Lights)")</text>
+                </g>
+            }
+
+            <!-- Target Mooring / Anchoring / Finish Zone -->
+            @if (!_isRegattaScenario || _regattaGateIndex >= 3)
+            {
+                <g>
+                    <rect x="@_target.X" y="@_target.Y" width="@_target.Width" height="@_target.Height"
+                          fill="url(#target-gradient)" stroke="#10b981" stroke-width="3.5" stroke-dasharray="8 5" rx="14" class="target-glow" />
+                    <text x="@(_target.X + _target.Width/2)" y="@(_target.Y + _target.Height/2 + 5)"
+                          fill="@(_isNightScenario ? "#86efac" : "#065f46")" font-size="13" font-weight="800" text-anchor="middle" class="font-outfit">
+                        @(_isCompleted ? "⚓ OK!" : _targetLabel)
+                    </text>
+                </g>
+            }
 
             <!-- Dropped Anchor & Chain Scope Line -->
             @if (_isAnchoringScenario && _anchorDropped)
@@ -181,9 +238,9 @@
                 if (dock.IsRock)
                 {
                     <rect x="@dock.X" y="@dock.Y" width="@dock.Width" height="@dock.Height"
-                          fill="#d6b48c" stroke="#92400e" stroke-width="3" rx="28" />
-                    <circle cx="@(dock.X + dock.Width * 0.35)" cy="@(dock.Y + dock.Height * 0.45)" r="14" fill="#16a34a" opacity="0.85" />
-                    <circle cx="@(dock.X + dock.Width * 0.65)" cy="@(dock.Y + dock.Height * 0.55)" r="12" fill="#22c55e" opacity="0.8" />
+                          fill="@(_isNightScenario ? "#1e293b" : "#d6b48c")" stroke="@(_isNightScenario ? "#475569" : "#92400e")" stroke-width="3" rx="28" />
+                    <circle cx="@(dock.X + dock.Width * 0.35)" cy="@(dock.Y + dock.Height * 0.45)" r="14" fill="@(_isNightScenario ? "#14532d" : "#16a34a")" opacity="0.85" />
+                    <circle cx="@(dock.X + dock.Width * 0.65)" cy="@(dock.Y + dock.Height * 0.55)" r="12" fill="@(_isNightScenario ? "#166534" : "#22c55e")" opacity="0.8" />
                 }
                 else if (dock.IsBuoy)
                 {
@@ -489,6 +546,17 @@
     private double _anchorX, _anchorY;
     private double _anchorScopeMeters = 0;
 
+    // Regatta Race & Night Navigation state
+    private bool _isRegattaScenario = false;
+    private int _regattaGateIndex = 0;
+    private double _nextWindShiftTime = 9.0;
+    private List<(double X, double Y)> _regattaBuoys = new();
+
+    private bool _isNightScenario = false;
+    private double _nightShipX = 120;
+    private double _nightShipY = 275;
+    private double _nightShipSpeed = 38;
+
     private SimulationTarget _target = new();
     private List<SimulationDock> _docks = new();
     private List<WindLine> _windLines = new();
@@ -558,6 +626,20 @@
 
     private string GetWindEducationalTip()
     {
+        if (_isRegattaScenario)
+        {
+            return IsTr
+                ? "🏁 Regatta Yarışı: Sırayla 1 → 2 → 3 şamandıralarını dön ve bitiş kapısına ulaş! Rüzgar yarış sırasında aniden dönebilir — yelkenini yeniden trimle!"
+                : "🏁 Regatta Race: Round buoys 1 → 2 → 3 in order and cross the finish line! Watch for live wind shifts and re-trim fast!";
+        }
+
+        if (_isNightScenario)
+        {
+            return IsTr
+                ? "🌙 Gece Seyri: Karanlıkta karşıdan geçen geminin Kırmızı (İskele) / Yeşil (Sancak) fenerlerini oku! Çarpışmadan geç ve ışıklı limana yanaş!"
+                : "🌙 Night Navigation: Read the crossing vessel's Red (Port) & Green (Starboard) lights in the dark! Pass safely and enter the glowing harbor!";
+        }
+
         if (_isAnchoringScenario)
         {
             return _windMode switch
@@ -609,6 +691,11 @@
         _isIrons = false;
         _speedWarning = false;
         _isAnchoringScenario = false;
+        _isRegattaScenario = false;
+        _isNightScenario = false;
+        _regattaGateIndex = 0;
+        _nextWindShiftTime = 9.0;
+        _regattaBuoys.Clear();
         _anchorDropped = false;
         _anchorScopeMeters = 0;
         _boatSpeed = 0;
@@ -697,6 +784,35 @@
                 _target = new() { X = 510, Y = 120, Width = 140, Height = 90 };
                 break;
 
+            case 8: // Regatta Buoy Race (with Wind Shifts!)
+                _isRegattaScenario = true;
+                if (_windMode == WindMode.Calm) _windMode = WindMode.Moderate;
+                _targetLabel = IsTr ? "🏁 BİTİŞ KAPISI" : "🏁 FINISH LINE";
+                _scenarioName = IsTr ? "Regatta Şamandıra Yarışı" : "Regatta Buoy Race";
+                _scenarioObjective = IsTr ? "1 → 2 → 3 şamandıralarını sırayla dön ve bitişe uç!" : "Round buoys 1 → 2 → 3 in sequence and sprint to finish!";
+                _windDirection = 200; _windDirName = IsTr ? "Kuzeybatı" : "NW";
+                _boatX = 150; _boatY = 500; _boatHeading = 35;
+                _regattaBuoys.Add((230, 310));
+                _regattaBuoys.Add((590, 220));
+                _regattaBuoys.Add((320, 120));
+                _target = new() { X = 540, Y = 455, Width = 170, Height = 85 };
+                break;
+
+            case 9: // Night Navigation (Glowing Red/Green/White Lights!)
+                _isNightScenario = true;
+                _targetLabel = IsTr ? "🏮 FENER LİMANI" : "🏮 LIGHTHOUSE HARBOR";
+                _scenarioName = IsTr ? "Gece Seyri & Fenerler" : "Night Navigation";
+                _scenarioObjective = IsTr ? "Gece karşıdan geçen gemiden sıyrılıp ışıklı limana gir!" : "Pass clear of the crossing vessel's lights and reach harbor!";
+                _windDirection = 250; _windDirName = IsTr ? "Meltem" : "NW";
+                _boatX = 400; _boatY = 515; _boatHeading = 0;
+                _nightShipX = 120; _nightShipY = 275; _nightShipSpeed = 38;
+                _docks.Add(new() { X = 110, Y = 70, Width = 175, Height = 125, IsRock = true });
+                _docks.Add(new() { X = 515, Y = 70, Width = 175, Height = 125, IsRock = true });
+                _docks.Add(new() { X = 305, Y = 185, Width = 22, Height = 22, IsBuoy = true, BuoyColor = "#ef4444" });
+                _docks.Add(new() { X = 475, Y = 185, Width = 22, Height = 22, IsBuoy = true, BuoyColor = "#22c55e" });
+                _target = new() { X = 335, Y = 85, Width = 130, Height = 85 };
+                break;
+
             default: // Interactive Cove Anchoring (5:1 Scope!)
                 _isAnchoringScenario = true;
                 _targetLabel = IsTr ? "⚓ DEMİR ALANI (4m)" : "⚓ ANCHOR ZONE (4m)";
@@ -754,6 +870,26 @@
     {
         double dt = 0.04;
         _timeElapsed += dt;
+
+        // Live Wind Shift in Regatta Race!
+        if (_isRegattaScenario && _timeElapsed >= _nextWindShiftTime)
+        {
+            _nextWindShiftTime += 9.5;
+            _windDirection = (_windDirection + 28) % 360;
+            _windDirName = IsTr ? $"{_windDirection:0}° Döndü!" : $"Shift {_windDirection:0}°";
+            InitializeWindLines();
+            _saltyMood = "excited";
+            _saltyMessage = IsTr
+                ? $"💨 Rüzgar Döndü ({_windDirection:0}°)! Yelken açısını hemen yeni rüzgara göre yeniden trimle!"
+                : $"💨 Wind Shift ({_windDirection:0}°)! Re-trim your sail immediately to stay fast!";
+        }
+
+        // Moving Crossing Vessel in Night Navigation!
+        if (_isNightScenario)
+        {
+            _nightShipX += _nightShipSpeed * dt;
+            if (_nightShipX > 840) _nightShipX = -40;
+        }
 
         double windRad = _windDirection * Math.PI / 180.0;
         if (_windStrength > 0)
@@ -840,6 +976,8 @@
         if (((int)(_timeElapsed * 10) % 15) != 0) return;
         if (_isCrashed || _isCompleted) return;
 
+        if (_isRegattaScenario) return;
+
         if (_isAnchoringScenario)
         {
             if (!_anchorDropped)
@@ -878,6 +1016,26 @@
             _saltyMood = "thinking";
         }
 
+        if (_isNightScenario)
+        {
+            double sdx = _boatX - _nightShipX;
+            double sdy = _boatY - _nightShipY;
+            if ((sdx * sdx) + (sdy * sdy) < (34 * 34))
+            {
+                _isCrashed = true;
+                _showResultModal = true;
+                _boatSpeed = 0;
+                _throttle = 0;
+                _saltyMood = "sad";
+                _evaluationDetails = IsTr
+                    ? "Gece geçen gemiye çok yaklaştın! Kırmızı/Yeşil seyir fenerlerini görünce hızını kesip geminin kıçından (arkasından) güvenle geç!"
+                    : "Too close to the crossing vessel at night! When you see red/green nav lights, slow down and pass safely astern!";
+                await SoundFx.PlayWrongAsync();
+                StateHasChanged();
+                return;
+            }
+        }
+
         foreach (var dock in _docks)
         {
             double closestX = Math.Clamp(_boatX, dock.X, dock.X + dock.Width);
@@ -903,6 +1061,41 @@
 
     private async void CheckObjectiveCompletion(double dt)
     {
+        if (_isRegattaScenario)
+        {
+            if (_regattaGateIndex < _regattaBuoys.Count)
+            {
+                var gate = _regattaBuoys[_regattaGateIndex];
+                double d = Math.Sqrt(Math.Pow(_boatX - gate.X, 2) + Math.Pow(_boatY - gate.Y, 2));
+                if (d < 52)
+                {
+                    _regattaGateIndex++;
+                    await SoundFx.PlayCorrectAsync();
+                    _saltyMood = "excited";
+                    _saltyMessage = _regattaGateIndex < 3
+                        ? (IsTr ? $"🏁 Şamandıra {_regattaGateIndex} dönüldü! Şimdi {_regattaGateIndex + 1} numaraya doğru yelkeni trimle!" : $"🏁 Buoy {_regattaGateIndex} rounded! Trim up and charge toward Buoy {_regattaGateIndex + 1}!")
+                        : (IsTr ? "🔥 Tüm şamandıralar tamam! Şimdi yeşil BİTİŞ KAPISI'na tam gaz uç!" : "🔥 All 3 buoys rounded! Sprint straight into the green FINISH LINE!");
+                    StateHasChanged();
+                }
+            }
+            else if (IsInsideTarget)
+            {
+                _isCompleted = true;
+                _showResultModal = true;
+                _boatSpeed = 0;
+                _throttle = 0;
+                _saltyMood = "excited";
+                int score = Math.Max(40, (int)(200 - _timeElapsed * 2));
+                StateStore.RecordMiniGameScore("regatta", score, 40);
+                _evaluationDetails = IsTr
+                    ? $"🏆 MÜTHİŞ YARIŞ KAPTAN! 3 şamandırayı {_timeElapsed:0.0} saniyede tamamladın! (Skor: {score} • +40 XP)"
+                    : $"🏆 AWESOME REGATTA CAPTAIN! Rounded all 3 buoys in {_timeElapsed:0.0} seconds! (Score: {score} • +40 XP)";
+                await SoundFx.PlayVictoryAsync();
+                StateHasChanged();
+            }
+            return;
+        }
+
         if (_isAnchoringScenario)
         {
             if (_anchorDropped)
@@ -943,9 +1136,9 @@
                 var condLabel = _windStrength == 0
                     ? (IsTr ? "rüzgarsız (0 Kn) koşullarda" : "in calm (0 Kn) conditions")
                     : (IsTr ? $"{_windStrength} Kn rüzgara karşı" : $"handling {_windStrength} Kn wind");
-                _evaluationDetails = IsTr
-                    ? $"Harika iş Kaptan! {condLabel} güvenli hızda ({_displaySpeed:0.0} Kn) limana yanaştın ve halatlar bağlandı!"
-                    : $"Superb seamanship Captain! Docked safely at {_displaySpeed:0.0} Kn {condLabel}!";
+                _evaluationDetails = _isNightScenario
+                    ? (IsTr ? "🌙 Gece Seyri Ustası! Kırmızı/Yeşil fenerleri okuyup karanlıkta ışıklı limana kusursuz yanaştın!" : "🌙 Night Navigation Master! You read the nav lights and docked cleanly in the dark!")
+                    : (IsTr ? $"Harika iş Kaptan! {condLabel} güvenli hızda ({_displaySpeed:0.0} Kn) limana yanaştın ve halatlar bağlandı!" : $"Superb seamanship Captain! Docked safely at {_displaySpeed:0.0} Kn {condLabel}!");
                 await SoundFx.PlayVictoryAsync();
                 StateHasChanged();
             }
