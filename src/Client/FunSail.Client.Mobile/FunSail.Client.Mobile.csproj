@@ -26,8 +26,8 @@
         <ApplicationId>com.funsail.app</ApplicationId>
 
         <!-- Versions -->
-        <ApplicationDisplayVersion>1.2.1</ApplicationDisplayVersion>
-        <ApplicationVersion>5</ApplicationVersion>
+        <ApplicationDisplayVersion>1.2.2</ApplicationDisplayVersion>
+        <ApplicationVersion>6</ApplicationVersion>
 
         <!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
         <WindowsPackageType>None</WindowsPackageType>
@@ -43,6 +43,8 @@
         <AndroidPackageFormat>aab</AndroidPackageFormat>
         <RuntimeIdentifiers>android-arm64;android-arm</RuntimeIdentifiers>
         <RunAOTCompilation>false</RunAOTCompilation>
+        <AndroidLinkTool>r8</AndroidLinkTool>
+        <AndroidCreateProguardMappingFile>true</AndroidCreateProguardMappingFile>
         <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     </PropertyGroup>
 
